@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: Terceira Idade Ativa - Guild Hub
+## Notes: In-game guild hub for Terceira Idade Ativa (WoW Forever). Type /tia to open.
+## Author: Terceira Idade Ativa
+## Version: @project-version@
+## SavedVariables: TerceiraIdadeAtivaDB
+## AddonCompartmentFunc: TerceiraIdadeAtiva_OnCompartmentClick
+## X-Curse-Project-ID: 000000
+## X-Website: https://github.com/PineapplePizzaK3/TIA-Addon
+## X-License: MIT
+
+Config.lua
+Core.lua
+Database\Defaults.lua
+Database\Migrations.lua
+Database\Storage.lua
+UI\Theme.lua
+UI\MainWindow.lua
+Diagnostics.lua
+Commands.lua

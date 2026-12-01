@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check CurseForge settings
+        run: |
+          project_id=$(sed -n 's/^## X-Curse-Project-ID:[[:space:]]*\([0-9]*\).*/\1/p' TerceiraIdadeAtiva.toc | tr -d '\r')
+          if [ -z "$project_id" ] || [ "$project_id" = "000000" ]; then
+            echo "::error file=TerceiraIdadeAtiva.toc::Set '## X-Curse-Project-ID:' to the real CurseForge project ID before tagging a release."
+            exit 1
+          fi
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::error::Repository secret CF_API_KEY is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "CurseForge project ID: $project_id"
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
