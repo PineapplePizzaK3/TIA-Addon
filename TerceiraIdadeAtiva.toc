@@ -5,7 +5,7 @@
 ## Version: @project-version@
 ## SavedVariables: TerceiraIdadeAtivaDB
 ## AddonCompartmentFunc: TerceiraIdadeAtiva_OnCompartmentClick
-## X-Curse-Project-ID: 000000
+## X-Curse-Project-ID: 1844690
 ## X-Website: https://github.com/PineapplePizzaK3/TIA-Addon
 ## X-License: MIT
 
