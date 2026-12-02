@@ -21,9 +21,9 @@ jobs:
 
       - name: Check CurseForge settings
         run: |
-          project_id=$(sed -n 's/^## X-Curse-Project-ID:[[:space:]]*\([0-9]*\).*/\1/p' TerceiraIdadeAtiva.toc | tr -d '\r')
+          project_id=$(sed -n 's/^## X-Curse-Project-ID:[[:space:]]*\([0-9]*\).*/\1/p' TerceiraIdadeAtiva/TerceiraIdadeAtiva.toc | tr -d '\r')
           if [ -z "$project_id" ] || [ "$project_id" = "000000" ]; then
-            echo "::error file=TerceiraIdadeAtiva.toc::Set '## X-Curse-Project-ID:' to the real CurseForge project ID before tagging a release."
+            echo "::error file=TerceiraIdadeAtiva/TerceiraIdadeAtiva.toc::Set '## X-Curse-Project-ID:' to the real CurseForge project ID before tagging a release."
             exit 1
           fi
           if [ -z "$CF_API_KEY" ]; then

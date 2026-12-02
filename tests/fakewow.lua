@@ -428,14 +428,14 @@ end
 
 -- Loads the addon files in TOC order, as the game would.
 function Client:LoadAddon(repoDir)
-	repoDir = repoDir or self.repoDir
+	local addonDir = (repoDir or self.repoDir) .. "/TerceiraIdadeAtiva"
 	local ns = {}
 	self.ns = ns
-	for line in io.lines(repoDir .. "/TerceiraIdadeAtiva.toc") do
+	for line in io.lines(addonDir .. "/TerceiraIdadeAtiva.toc") do
 		line = line:gsub("\r", "")
 		if not line:match("^#") and line:match("%S") then
 			local path = line:gsub("\\", "/")
-			local chunk = assert(loadfile(repoDir .. "/" .. path))
+			local chunk = assert(loadfile(addonDir .. "/" .. path))
 			setfenv(chunk, self.env)
 			chunk("TerceiraIdadeAtiva", ns)
 		end

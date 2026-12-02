@@ -90,27 +90,29 @@ These must not be load-bearing until confirmed in game:
 ## 5. Proposed final folder structure
 
 ```
-TerceiraIdadeAtiva/
-  TerceiraIdadeAtiva.toc
-  Config.lua                 constants, tab list, limits
-  Util.lua                   names, text cleaning, dates, ids, table helpers
-  Core.lua                   namespace, chat output, debug, error reporting, event dispatch
-  Database/
-    Defaults.lua  Storage.lua  Migrations.lua  Validation.lua  Collections.lua
-  GuildInfo.lua  Roster.lua  Permissions.lua
-  Communication/
-    Protocol.lua  Sync.lua
-  Services/                  data logic without any UI
-    Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
-  UI/
-    Theme.lua  Components.lua  Forms.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
-  Modules/                   one tab each
-    Dashboard.lua  Members.lua  Professions.lua  Events.lua
-    Announcements.lua  Recruitment.lua  Administration.lua
-  Commands.lua  Diagnostics.lua
-  tests/                     offline test suite (not packaged)
-  README.md  CHANGELOG.md
+TIA-Addon/                       repository root
+  README.md  CHANGELOG.md  LICENSE
+  .pkgmeta  .luacheckrc  .gitignore
+  .github/workflows/release.yml
+  tests/                         offline test suite (not packaged)
+  TerceiraIdadeAtiva/            the addon folder: everything the game loads
+    TerceiraIdadeAtiva.toc
+    Config.lua  Util.lua  Core.lua  Commands.lua  Diagnostics.lua
+    GuildInfo.lua  Roster.lua  Permissions.lua
+    Database/
+      Defaults.lua  Storage.lua  Migrations.lua  Validation.lua  Collections.lua
+    Communication/
+      Protocol.lua  Sync.lua
+    Services/                    data logic without any UI
+      Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
+    UI/
+      Theme.lua  Components.lua  Forms.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
+    Modules/                     one tab each
+      Dashboard.lua  Members.lua  Professions.lua  Events.lua
+      Announcements.lua  Recruitment.lua  Administration.lua
 ```
+
+All addon files now sit in the single `TerceiraIdadeAtiva/` folder. The TOC file lists paths relative to that folder, and the release workflow reads the TOC from there.
 
 These differ from the suggested structure in two ways:
 
@@ -348,6 +350,8 @@ Permissions here control **what this client shows**. They are not authorization:
 
 ### 12.4 Files (Phases 3 to 7)
 
+Paths are relative to the `TerceiraIdadeAtiva/` addon folder, except where the row says otherwise.
+
 | File | Status | Purpose |
 |---|---|---|
 | `TerceiraIdadeAtiva.toc` | changed | New file list in dependency order |
@@ -366,8 +370,9 @@ Permissions here control **what this client shows**. They are not authorization:
 | `UI/RecruitPrompt.lua` | new | Small "message ready" window with Send |
 | `Modules/*.lua` (all seven) | changed | Real tab content |
 | `Commands.lua`, `Diagnostics.lua` | changed | `/tia sync`; diagnostics ignore sync messages |
-| `tests/` | new | Offline test suite and fake client (excluded from the package) |
-| `.luacheckrc`, `.pkgmeta`, `README.md`, `CHANGELOG.md` | changed | |
+| `tests/` (repository root) | new | Offline test suite and fake client (excluded from the package) |
+| `.luacheckrc`, `.pkgmeta`, `README.md`, `CHANGELOG.md` (repository root) | changed | |
+| `.github/workflows/release.yml` (repository root) | changed | Reads the TOC from `TerceiraIdadeAtiva/` |
 
 ### 12.5 Known limits
 
