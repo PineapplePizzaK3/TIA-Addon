@@ -6,7 +6,7 @@ In-game guild hub for **Terceira Idade Ativa** on **World of Warcraft: Forever**
 
 **Not tested in the game.** The code passed offline checks only (listed below). Please run the [test checklist](#phase-1-test-checklist) and report back before Phase 2 starts.
 
-**Source and releases:** <https://github.com/PineapplePizzaK3/TIA-Addon>. Pushing a version tag (for example `v0.1.0`) builds the addon with the BigWigs packager and uploads it to CurseForge as a WoW Forever (game version 1.60.1) file. Guild members install and update it through the CurseForge app. Release notes are in `CHANGELOG.md` in the repository.
+**Source and releases:** <https://github.com/PineapplePizzaK3/TIA-Addon>. CurseForge packages the addon automatically from this repository: commits to `main` become alpha files, and a version tag (the first release is `v0.1.0`) becomes a release file for WoW Forever (game version 1.60.1). Guild members install and update it through the CurseForge app. Release notes are in `CHANGELOG.md` in the repository.
 
 ---
 
@@ -142,10 +142,10 @@ No external libraries: the client already ships timers, menus, serialisation and
 
 **Easiest:** install **Terceira Idade Ativa - Guild Hub** with the CurseForge app (game World of Warcraft, Forever install) and let the app keep it updated.
 
-**Manual install** (a zip from CurseForge or from the GitHub releases page):
+**Manual install** (a zip downloaded from the CurseForge project's Files page):
 
 1. Close World of Warcraft completely. A new addon folder is only picked up after a **full client restart**.
-2. Extract the zip (for example `TerceiraIdadeAtiva-v0.1.0-forever.zip`). It contains one folder named `TerceiraIdadeAtiva`.
+2. Extract the zip (for example the `v0.1.0` file). It contains one folder named `TerceiraIdadeAtiva`.
 3. Copy that folder into the Forever AddOns folder (the default install path is shown):
    `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\`
    If `Interface\AddOns` does not exist yet, create both folders.
