@@ -10,7 +10,7 @@ ns.Config = {
 	EXPECTED_INTERFACE = 16001,
 
 	-- Bump when the SavedVariables layout changes and add a step in Database/Migrations.lua.
-	SCHEMA_VERSION = 1,
+	SCHEMA_VERSION = 2,
 
 	-- Addon-message prefix (max 16 characters). Only the /tia ping diagnostic uses it so far.
 	COMM_PREFIX = "TIAGH",
@@ -19,7 +19,7 @@ ns.Config = {
 
 	MAIN_WINDOW_NAME = "TerceiraIdadeAtivaMainWindow",
 	WINDOW_WIDTH = 900,
-	WINDOW_HEIGHT = 600,
+	WINDOW_HEIGHT = 660,
 
 	-- Tab order is the navigation order. `phase` is the roadmap phase that fills the tab in.
 	-- `officerOnly` tabs show a locked message to members; it controls UI access only.

@@ -6,6 +6,7 @@ local HELP = {
 	"/tia debug [on|off] - toggle debug messages",
 	"/tia diag - print client and API diagnostics",
 	"/tia ping - test guild addon messages (sends one message)",
+	"/tia sync - ask online members to compare guild data now",
 	"/tia resetpos - move the window back to the centre",
 	"/tia version - show addon and data versions",
 }
@@ -44,6 +45,14 @@ commands.diag = function()
 end
 commands.ping = function()
 	ns.Diagnostics.Ping()
+end
+commands.sync = function()
+	local ok, reason = ns.Sync.SyncNow()
+	if ok then
+		ns.Print("Sync request sent. Only members who are online can answer.")
+	else
+		ns.Warn("%s", tostring(reason))
+	end
 end
 commands.resetpos = function()
 	ns.MainWindow.ResetPosition()

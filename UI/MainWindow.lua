@@ -6,24 +6,10 @@ local Theme = ns.Theme
 local MainWindow = {}
 ns.MainWindow = MainWindow
 
-local ROSTER_REQUEST_COOLDOWN = 15
 local REFRESH_DELAY = 0.2
 
 local frame
-local lastRosterRequest
 local refreshQueued = false
-
-local function requestRoster()
-	if not (IsInGuild and IsInGuild()) or not (C_GuildInfo and C_GuildInfo.GuildRoster) then
-		return
-	end
-	local now = GetTime()
-	if lastRosterRequest and now - lastRosterRequest < ROSTER_REQUEST_COOLDOWN then
-		return
-	end
-	lastRosterRequest = now
-	C_GuildInfo.GuildRoster()
-end
 
 function MainWindow.RefreshHeader()
 	if frame then
@@ -88,7 +74,7 @@ local function create()
 	frame.Footer = createFooter(frame)
 
 	frame:SetScript("OnShow", function()
-		requestRoster()
+		ns.Roster.Request()
 		MainWindow.Refresh()
 	end)
 
@@ -155,3 +141,19 @@ end
 
 ns.On("GUILD_ROSTER_UPDATE", queueRefresh)
 ns.On("PLAYER_GUILD_UPDATE", queueRefresh)
+ns.Collections.Subscribe(queueRefresh)
+ns.Recruitment.Subscribe(queueRefresh)
+ns.Roster.Subscribe(queueRefresh)
+
+-- Clocks and countdowns: cheap, once per second, only while the window is open.
+local function startTicker()
+	C_Timer.NewTicker(1, function()
+		if frame and frame:IsShown() then
+			ns.SafeCall("window tick", function()
+				ns.Header.RefreshSync(frame.Header)
+				ns.Navigation.Tick()
+			end)
+		end
+	end)
+end
+ns.On("PLAYER_LOGIN", startTicker)

@@ -1,6 +1,18 @@
 # Terceira Idade Ativa - Guild Hub
 
-## Unreleased (Phase 2)
+## Unreleased (Phases 3 to 7)
+
+Guild data, sync, events, announcements, recruitment helper and administration. Not yet tested in game.
+
+- Schema 2 with validation, tombstones and a migration from schema 1. Guild data lives in collections with last-writer-wins merging.
+- Members tab: game roster with search, filters and sorting, plus member-entered extras. Professions tab: member-entered entries with officer verification.
+- Sync over `C_ChatInfo.SendAddonMessage` on GUILD (prefix `TIAGH`): digests, requests, chunking, pacing, de-duplication and shared answers. Receivers decide who is an officer from their own roster, never from the message. `/tia sync` and a live header status. Offline members catch up at their next login.
+- Announcements (priority, expiry) and events with role-based sign-ups, capacity, cancel and officer removal; Overview shows both.
+- Recruitment helper: EN/PT templates with rotation, channel discovery, interval and hourly caps, single sending officer, reminder prompt. Posting needs a click; there is no automatic sending.
+- Administration: sync controls, officer rank limit (guild master), stored data counts, rejected records, diagnostics.
+- Offline test suite in `tests/` (`lua5.1 tests/run.lua`), excluded from the package.
+
+## Phase 2 (unreleased)
 
 Main interface. Not yet tested in game.
 

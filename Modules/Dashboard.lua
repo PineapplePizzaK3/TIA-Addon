@@ -1,17 +1,49 @@
 local _, ns = ...
 
--- Overview tab. Guild name, ranks and counts come from the game API (GuildInfo).
--- Announcements and events have no storage yet, so they show honest empty states.
+-- Overview tab. Guild name, ranks and counts come from the game API (GuildInfo); the latest
+-- announcements and upcoming events are guild data shared between members (see README).
+local Theme = ns.Theme
 local Components = ns.Components
+local Util = ns.Util
 
 local Dashboard = {}
 ns.Dashboard = Dashboard
 
 local CARD_WIDTH = 202
 local CARD_GAP = 8
+local PANEL_LINES = 5
+
+local PRIORITY_COLORS = { Urgent = "ffff5555", Important = "ffffb347", Normal = Theme.textHex }
+
+local function createLines(panel)
+	local lines = {}
+	for index = 1, PANEL_LINES do
+		local line = Theme.CreateText(panel, "GameFontHighlightSmall", Theme.colors.text)
+		line:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6 - (index - 1) * 18)
+		line:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+		line:SetJustifyH("LEFT")
+		lines[index] = line
+	end
+	return lines
+end
+
+local function createListPanel(page, title, anchor, relativeTo)
+	local panel = Components.CreatePanel(page, title)
+	panel:SetSize(417, 150)
+	if relativeTo then
+		panel:SetPoint("LEFT", relativeTo, "RIGHT", CARD_GAP, 0)
+	else
+		panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
+	end
+	panel.Lines = createLines(panel)
+	panel.State = Components.CreateStateMessage(panel, { compact = true })
+	panel.State:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -4)
+	panel.State:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -8, 8)
+	return panel
+end
 
 function Dashboard.Create(page)
-	local heading = Components.CreateModuleHeading(page, "Overview", "Your guild at a glance. Counts come from the game; the rest fills in over the next phases.")
+	local heading = Components.CreateModuleHeading(page, "Overview", "Your guild at a glance. Counts come from the game; announcements and events are shared by members.")
 
 	page.Cards = {}
 	local previous
@@ -27,28 +59,13 @@ function Dashboard.Create(page)
 		previous = card
 	end
 
-	local announcements = Components.CreatePanel(page, "Latest announcements")
-	announcements:SetPoint("TOPLEFT", page.Cards.guild, "BOTTOMLEFT", 0, -10)
-	announcements:SetSize(414, 160)
-	announcements.State = Components.CreateStateMessage(announcements, { compact = true })
-	announcements.State:SetPoint("TOPLEFT", announcements.Divider, "BOTTOMLEFT", 0, -4)
-	announcements.State:SetPoint("BOTTOMRIGHT", announcements, "BOTTOMRIGHT", -8, 8)
-	announcements.State:SetState("empty", "No announcements yet", "Officer announcements will appear here once the Announcements tab is built (Phase 5).")
-	page.Announcements = announcements
-
-	local events = Components.CreatePanel(page, "Upcoming events")
-	events:SetPoint("LEFT", announcements, "RIGHT", CARD_GAP, 0)
-	events:SetSize(414, 160)
-	events.State = Components.CreateStateMessage(events, { compact = true })
-	events.State:SetPoint("TOPLEFT", events.Divider, "BOTTOMLEFT", 0, -4)
-	events.State:SetPoint("BOTTOMRIGHT", events, "BOTTOMRIGHT", -8, 8)
-	events.State:SetState("empty", "No events scheduled", "Guild events with sign-ups will appear here once the Events tab is built (Phase 5).")
-	page.Events = events
+	page.Announcements = createListPanel(page, "Latest announcements", page.Cards.guild)
+	page.Events = createListPanel(page, "Upcoming events", page.Cards.guild, page.Announcements)
 
 	local links = Components.CreatePanel(page, "Quick links")
-	links:SetPoint("TOPLEFT", announcements, "BOTTOMLEFT", 0, -10)
+	links:SetPoint("TOPLEFT", page.Announcements, "BOTTOMLEFT", 0, -10)
 	links:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-	links:SetHeight(86)
+	links:SetHeight(96)
 	local previousButton
 	for _, info in ipairs(ns.Config.TABS) do
 		if info.key ~= "overview" then
@@ -64,15 +81,19 @@ function Dashboard.Create(page)
 			if previousButton then
 				button:SetPoint("LEFT", previousButton, "RIGHT", 6, 0)
 			else
-				button:SetPoint("TOPLEFT", links.Divider, "BOTTOMLEFT", 0, -10)
+				button:SetPoint("TOPLEFT", links.Divider, "BOTTOMLEFT", 0, -8)
 			end
 			previousButton = button
 		end
 	end
+	page.Notice = Theme.CreateText(links, "GameFontHighlightSmall", Theme.colors.warning)
+	page.Notice:SetPoint("BOTTOMLEFT", 12, 8)
+	page.Notice:SetPoint("RIGHT", links, "RIGHT", -12, 0)
+	page.Notice:SetJustifyH("LEFT")
 	page.Links = links
 end
 
-function Dashboard.Refresh(page)
+local function refreshCards(page)
 	local guild = ns.GuildInfo.Get()
 	local cards = page.Cards
 
@@ -99,6 +120,70 @@ function Dashboard.Refresh(page)
 		cards.members:SetValue("Loading...", "muted")
 		cards.online:SetValue("Loading...", "muted")
 	end
+end
+
+local function refreshAnnouncements(panel)
+	local list = ns.Announcements.List()
+	for index, line in ipairs(panel.Lines) do
+		local item = list[index]
+		if item then
+			local color = PRIORITY_COLORS[item.priority] or Theme.textHex
+			line:SetText(("|c%s[%s]|r %s  %s"):format(color, item.priority, item.title, Theme.Muted(Util.FormatDate(item.createdAt) .. ", " .. item.author)))
+		else
+			line:SetText("")
+		end
+	end
+	if #list == 0 then
+		panel.State:SetState("empty", "No announcements", "Nothing posted yet, or no officer announcement has reached this computer. Offline officers cannot send updates.")
+		panel.State:Show()
+	else
+		panel.State:Hide()
+	end
+end
+
+local function refreshEvents(panel)
+	local list = ns.Events.List()
+	for index, line in ipairs(panel.Lines) do
+		local item = list[index]
+		if item then
+			local counts = ns.Events.Counts(item.id)
+			local capacity = item.maxParticipants > 0 and ("%d/%d"):format(counts.total, item.maxParticipants) or tostring(counts.total)
+			local status = item.status == "cancelled" and "|cffff5555CANCELLED|r " or ""
+			line:SetText(("%s%s%s  %s"):format(status, Theme.Gold(Util.FormatDateTime(item.startsAt)), "  " .. item.title, Theme.Muted(capacity .. " signed up")))
+		else
+			line:SetText("")
+		end
+	end
+	if #list == 0 then
+		panel.State:SetState("empty", "No upcoming events", "Officers can create events in the Events tab.")
+		panel.State:Show()
+	else
+		panel.State:Hide()
+	end
+end
+
+local function trustNotice()
+	local guild = ns.GuildInfo.Get()
+	if not guild.inGuild then
+		return ""
+	end
+	if not ns.Sync.IsEnabled() then
+		return "Sync is switched off on this computer: you will not receive or send guild data."
+	end
+	if ns.Permissions.SelfConsistency() == "mismatch" then
+		return "Other members may ignore your officer changes: ask the guild master to set the officer rank (Administration)."
+	end
+	if ns.Permissions.TrustMode() == "default" then
+		return "Officer data is accepted from the top two guild ranks. The guild master can confirm the officer rank in Administration."
+	end
+	return ""
+end
+
+function Dashboard.Refresh(page)
+	refreshCards(page)
+	refreshAnnouncements(page.Announcements)
+	refreshEvents(page.Events)
+	page.Notice:SetText(trustNotice())
 end
 
 ns.Navigation.RegisterModule("overview", Dashboard)
