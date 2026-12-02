@@ -1,0 +1,162 @@
+local _, ns = ...
+
+-- Tab bar plus a content host. Each tab maps to one module registered with
+-- Navigation.RegisterModule(key, { Create = function(page), Refresh = function(page) }).
+-- Pages are built lazily on first view. A module that errors is replaced by an error
+-- state and is not refreshed again, so one broken tab cannot flood chat or break others.
+local Config = ns.Config
+local Theme = ns.Theme
+local Components = ns.Components
+
+local Navigation = {}
+ns.Navigation = Navigation
+
+local modules = {}
+local tabButtons = {}
+local pages = {}
+local host
+local selectedKey
+
+local function findTab(key)
+	for _, info in ipairs(Config.TABS) do
+		if info.key == key then
+			return info
+		end
+	end
+	return nil
+end
+
+function Navigation.RegisterModule(key, definition)
+	modules[key] = definition
+end
+
+function Navigation.GetSelected()
+	return selectedKey
+end
+
+local function failPage(page, title, text)
+	page.failed = true
+	if not page.ErrorState then
+		page.ErrorState = Components.CreateStateMessage(page, { opaque = true })
+		page.ErrorState:SetPoint("TOPLEFT", 0, 0)
+		page.ErrorState:SetPoint("BOTTOMRIGHT", 0, 0)
+	end
+	page.ErrorState:SetState("error", title, text)
+	page.ErrorState:Show()
+end
+
+local function ensurePage(info)
+	local page = pages[info.key]
+	if page then
+		return page
+	end
+
+	page = CreateFrame("Frame", nil, host)
+	page:SetPoint("TOPLEFT", host, "TOPLEFT", 14, -14)
+	page:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -14, 14)
+	page:Hide()
+	pages[info.key] = page
+
+	local module = modules[info.key]
+	if not (module and module.Create) then
+		failPage(page, info.label .. " is unavailable", "This module did not load. Please report this with /tia version.")
+	elseif not ns.SafeCall("creating the " .. info.label .. " tab", module.Create, page) then
+		failPage(page, info.label .. " failed to load", "An error was reported in chat. The other tabs still work.")
+	end
+	return page
+end
+
+local function refreshPage(info)
+	local page = pages[info.key]
+	local module = modules[info.key]
+	if not page or page.failed or not (module and module.Refresh) then
+		return
+	end
+	if not ns.SafeCall("refreshing the " .. info.label .. " tab", module.Refresh, page) then
+		failPage(page, info.label .. " stopped working", "An error was reported in chat. Type /reload to try again.")
+	end
+end
+
+local function refreshTabLocks()
+	local isOfficer = ns.Permissions.IsOfficer()
+	for _, info in ipairs(Config.TABS) do
+		local button = tabButtons[info.key]
+		if button then
+			local locked = info.officerOnly and not isOfficer
+			button:SetLocked(locked)
+			button.tooltipWarning = locked and "Officers only. You can open it to see why." or nil
+		end
+	end
+end
+
+function Navigation.Show(key)
+	local info = findTab(key)
+	if not info or not host then
+		return
+	end
+	selectedKey = key
+	for _, tabInfo in ipairs(Config.TABS) do
+		local page = pages[tabInfo.key]
+		if tabInfo.key ~= key and page then
+			page:Hide()
+		end
+		if tabButtons[tabInfo.key] then
+			tabButtons[tabInfo.key]:SetSelected(tabInfo.key == key)
+		end
+	end
+	local page = ensurePage(info)
+	page:Show()
+	refreshTabLocks()
+	refreshPage(info)
+end
+
+-- Re-reads game data for the visible tab and the officer locks on the tab bar.
+function Navigation.Refresh()
+	if not selectedKey then
+		return
+	end
+	refreshTabLocks()
+	local info = findTab(selectedKey)
+	if info then
+		refreshPage(info)
+	end
+end
+
+function Navigation.CreateTabBar(parent, anchor)
+	tabButtons = {}
+	local bar = CreateFrame("Frame", nil, parent)
+	bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
+	bar:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -8)
+	bar:SetHeight(26)
+
+	local previous
+	for _, info in ipairs(Config.TABS) do
+		local button = Components.CreateTabButton(bar, info.label)
+		if previous then
+			button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+		else
+			button:SetPoint("LEFT", 0, 0)
+		end
+		local lines = { info.description }
+		if info.officerOnly then
+			lines[#lines + 1] = "Officer controls; members see a read-only message."
+		end
+		Components.SetTooltip(button, info.label, lines)
+		local key = info.key
+		button:SetScript("OnClick", function()
+			Navigation.Show(key)
+		end)
+		tabButtons[key] = button
+		previous = button
+	end
+	return bar
+end
+
+function Navigation.CreateContent(parent, anchor)
+	pages = {}
+	selectedKey = nil
+	host = Theme.CreatePanel(parent)
+	host:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
+	host:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -18, 44)
+	return host
+end

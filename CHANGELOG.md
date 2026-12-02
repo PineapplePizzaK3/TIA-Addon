@@ -1,5 +1,15 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (Phase 2)
+
+Main interface. Not yet tested in game.
+
+- Full header: logo placeholder, guild name, character in class colour with rank, sync status placeholder, officer/member badge.
+- Seven navigable tabs with a dark and gold theme and reusable UI components.
+- Placeholder pages with honest empty states for every module; Overview shows guild name, member count, online count and rank from the game.
+- Officer-only controls on Recruitment and Administration; members see a locked message.
+- No data storage, roster directory, sync or recruitment sending yet (later phases).
+
 ## v0.1.0
 
 Phase 1 (foundation), first CurseForge release. Not yet tested in game.

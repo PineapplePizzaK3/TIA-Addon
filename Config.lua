@@ -12,7 +12,7 @@ ns.Config = {
 	-- Bump when the SavedVariables layout changes and add a step in Database/Migrations.lua.
 	SCHEMA_VERSION = 1,
 
-	-- Addon-message prefix (max 16 characters). Only the /tia ping diagnostic uses it in Phase 1.
+	-- Addon-message prefix (max 16 characters). Only the /tia ping diagnostic uses it so far.
 	COMM_PREFIX = "TIAGH",
 	COMM_PROTOCOL_VERSION = 1,
 	PING_COOLDOWN_SECONDS = 10,
@@ -21,13 +21,64 @@ ns.Config = {
 	WINDOW_WIDTH = 900,
 	WINDOW_HEIGHT = 600,
 
+	-- Tab order is the navigation order. `phase` is the roadmap phase that fills the tab in.
+	-- `officerOnly` tabs show a locked message to members; it controls UI access only.
 	TABS = {
-		{ key = "overview", label = "Overview", phase = 2 },
-		{ key = "members", label = "Members", phase = 3 },
-		{ key = "professions", label = "Professions", phase = 3 },
-		{ key = "events", label = "Events", phase = 5 },
-		{ key = "announcements", label = "Announcements", phase = 5 },
-		{ key = "recruitment", label = "Recruitment", phase = 6 },
-		{ key = "administration", label = "Administration", phase = 7 },
+		{
+			key = "overview",
+			label = "Overview",
+			phase = 2,
+			description = "Guild summary, latest announcements, upcoming events and quick links.",
+		},
+		{
+			key = "members",
+			label = "Members",
+			phase = 3,
+			description = "Guild roster from the game, plus member-entered extras.",
+		},
+		{
+			key = "professions",
+			label = "Professions",
+			phase = 3,
+			description = "Who can craft what, entered by members and moderated by officers.",
+		},
+		{
+			key = "events",
+			label = "Events",
+			phase = 5,
+			description = "Guild events with sign-ups.",
+		},
+		{
+			key = "announcements",
+			label = "Announcements",
+			phase = 5,
+			description = "News from the guild officers.",
+		},
+		{
+			key = "recruitment",
+			label = "Recruitment",
+			phase = 6,
+			officerOnly = true,
+			description = "Recruitment message templates and posting helper.",
+		},
+		{
+			key = "administration",
+			label = "Administration",
+			phase = 7,
+			officerOnly = true,
+			description = "Control centre for officers.",
+		},
+	},
+
+	PROFESSIONS = {
+		"Alchemy",
+		"Blacksmithing",
+		"Enchanting",
+		"Engineering",
+		"Herbalism",
+		"Leatherworking",
+		"Mining",
+		"Skinning",
+		"Tailoring",
 	},
 }
