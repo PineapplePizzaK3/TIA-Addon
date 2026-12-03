@@ -28,6 +28,8 @@ Services\Professions.lua
 Services\Members.lua
 Services\GuildSettings.lua
 Services\Recruitment.lua
+UI\Layout.lua
+UI\LayoutEngine.lua
 UI\Theme.lua
 UI\Components.lua
 UI\Forms.lua

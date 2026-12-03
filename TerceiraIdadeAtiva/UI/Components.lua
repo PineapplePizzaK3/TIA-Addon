@@ -75,7 +75,7 @@ function Components.CreateButton(parent, label, options)
 	Theme.ApplyBackdrop(button, "panel", colors.tabIdle, colors.panelBorder)
 	button:SetSize(options.width or 120, options.height or 24)
 
-	button.Label = Theme.CreateText(button, "GameFontNormal", colors.text)
+	button.Label = Theme.CreateText(button, Theme.fonts.normal, colors.text)
 	button.Label:SetPoint("CENTER")
 	button.Label:SetText(label)
 
@@ -118,13 +118,14 @@ end
 -- (officer-only tab seen by a member); the tab can still be opened to read why.
 function Components.CreateTabButton(parent, label)
 	local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	local spacing = Theme.spacing
 	Theme.ApplyBackdrop(button, "panel", colors.tabIdle, colors.panelBorder)
-	button:SetHeight(26)
+	button:SetHeight(spacing.tabHeight)
 
-	button.Label = Theme.CreateText(button, "GameFontNormal", colors.text)
+	button.Label = Theme.CreateText(button, Theme.fonts.normal, colors.text)
 	button.Label:SetPoint("CENTER")
 	button.Label:SetText(label)
-	button:SetWidth(math.max(90, (button.Label:GetStringWidth() or 60) + 24))
+	button:SetWidth(math.max(spacing.tabMinWidth, (button.Label:GetStringWidth() or 60) + spacing.tabPadding))
 
 	local function paint(self, hover)
 		local bg = colors.tabIdle
@@ -173,7 +174,7 @@ end
 function Components.CreatePanel(parent, title)
 	local panel = Theme.CreatePanel(parent)
 	if title then
-		panel.Title = Theme.CreateText(panel, "GameFontNormal", colors.gold)
+		panel.Title = Theme.CreateText(panel, Theme.fonts.normal, colors.gold)
 		panel.Title:SetPoint("TOPLEFT", 12, -10)
 		panel.Title:SetText(title)
 		panel.Divider = Theme.CreateDivider(panel)
@@ -189,13 +190,13 @@ function Components.CreateModuleHeading(parent, title, description)
 	local heading = CreateFrame("Frame", nil, parent)
 	heading:SetPoint("TOPLEFT", 0, 0)
 	heading:SetPoint("TOPRIGHT", 0, 0)
-	heading:SetHeight(44)
+	heading:SetHeight(Theme.spacing.headingHeight)
 
-	heading.Title = Theme.CreateText(heading, "GameFontNormalLarge", colors.gold)
+	heading.Title = Theme.CreateText(heading, Theme.fonts.large, colors.gold)
 	heading.Title:SetPoint("TOPLEFT", 0, 0)
 	heading.Title:SetText(title)
 
-	heading.Description = Theme.CreateText(heading, "GameFontHighlightSmall", colors.textMuted)
+	heading.Description = Theme.CreateText(heading, Theme.fonts.small, colors.textMuted)
 	heading.Description:SetPoint("TOPLEFT", heading.Title, "BOTTOMLEFT", 0, -4)
 	heading.Description:SetPoint("RIGHT", heading, "RIGHT", 0, 0)
 	heading.Description:SetJustifyH("LEFT")
@@ -212,11 +213,11 @@ function Components.CreateStatCard(parent, label, width)
 	local card = Theme.CreatePanel(parent)
 	card:SetSize(width or 200, 62)
 
-	card.Label = Theme.CreateText(card, "GameFontHighlightSmall", colors.textMuted)
+	card.Label = Theme.CreateText(card, Theme.fonts.small, colors.textMuted)
 	card.Label:SetPoint("TOPLEFT", 12, -10)
 	card.Label:SetText(label)
 
-	card.Value = Theme.CreateText(card, "GameFontNormalLarge", colors.text)
+	card.Value = Theme.CreateText(card, Theme.fonts.large, colors.text)
 	card.Value:SetPoint("TOPLEFT", card.Label, "BOTTOMLEFT", 0, -6)
 	card.Value:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 	card.Value:SetJustifyH("LEFT")
@@ -233,13 +234,13 @@ function Components.CreateKeyValue(parent, label, labelWidth)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetHeight(18)
 
-	row.Label = Theme.CreateText(row, "GameFontHighlightSmall", colors.textMuted)
+	row.Label = Theme.CreateText(row, Theme.fonts.small, colors.textMuted)
 	row.Label:SetPoint("LEFT", 0, 0)
 	row.Label:SetWidth(labelWidth or 120)
 	row.Label:SetJustifyH("LEFT")
 	row.Label:SetText(label)
 
-	row.Value = Theme.CreateText(row, "GameFontHighlightSmall", colors.text)
+	row.Value = Theme.CreateText(row, Theme.fonts.small, colors.text)
 	row.Value:SetPoint("LEFT", row.Label, "RIGHT", 6, 0)
 	row.Value:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row.Value:SetJustifyH("LEFT")
@@ -261,7 +262,7 @@ function Components.CreateStatusIndicator(parent, kind, text)
 	indicator.Dot:SetSize(8, 8)
 	indicator.Dot:SetPoint("LEFT", 0, 0)
 
-	indicator.Text = Theme.CreateText(indicator, "GameFontHighlightSmall", colors.text)
+	indicator.Text = Theme.CreateText(indicator, Theme.fonts.small, colors.text)
 	indicator.Text:SetPoint("LEFT", indicator.Dot, "RIGHT", 6, 0)
 
 	function indicator:SetStatus(newKind, newText)
@@ -291,10 +292,10 @@ function Components.CreateStateMessage(parent, options)
 	state.Icon:SetSize(10, 10)
 	state.Icon:SetPoint("CENTER", 0, options.compact and 28 or 40)
 
-	state.Title = Theme.CreateText(state, options.compact and "GameFontNormal" or "GameFontNormalLarge", colors.text)
+	state.Title = Theme.CreateText(state, options.compact and Theme.fonts.normal or Theme.fonts.large, colors.text)
 	state.Title:SetPoint("TOP", state.Icon, "BOTTOM", 0, -10)
 
-	state.Text = Theme.CreateText(state, "GameFontHighlight", colors.textMuted)
+	state.Text = Theme.CreateText(state, Theme.fonts.body, colors.textMuted)
 	state.Text:SetPoint("TOP", state.Title, "BOTTOM", 0, -8)
 	state.Text:SetWidth(options.compact and 320 or 460)
 	state.Text:SetJustifyH("CENTER")
@@ -376,7 +377,7 @@ function Components.CreateTable(parent, columns, options)
 	local function layoutCells(row, cellStrings)
 		local x = 6
 		for index, column in ipairs(columns) do
-			local cell = Theme.CreateText(row, "GameFontHighlightSmall", colors.text)
+			local cell = Theme.CreateText(row, Theme.fonts.small, colors.text)
 			cell:SetJustifyH(column.justify or "LEFT")
 			cell:SetPoint("LEFT", row, "LEFT", x, 0)
 			if index == #columns then
@@ -407,7 +408,7 @@ function Components.CreateTable(parent, columns, options)
 	tbl.Empty:SetPoint("TOPLEFT", tbl.Divider, "BOTTOMLEFT", 0, -4)
 	tbl.Empty:SetPoint("BOTTOMRIGHT", tbl, "BOTTOMRIGHT", 0, 0)
 
-	tbl.Overflow = Theme.CreateText(tbl, "GameFontHighlightSmall", colors.textMuted)
+	tbl.Overflow = Theme.CreateText(tbl, Theme.fonts.small, colors.textMuted)
 	tbl.Overflow:SetPoint("BOTTOMLEFT", 6, 2)
 	tbl.Overflow:Hide()
 

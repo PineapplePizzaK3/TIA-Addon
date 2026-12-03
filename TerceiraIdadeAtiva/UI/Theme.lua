@@ -5,39 +5,49 @@ local _, ns = ...
 local Theme = {}
 ns.Theme = Theme
 
-Theme.colors = {
-	background = { 0.06, 0.05, 0.04, 0.96 },
-	panel = { 0.11, 0.09, 0.07, 0.95 },
-	panelInset = { 0.08, 0.065, 0.05, 0.95 },
-	panelBorder = { 0.45, 0.36, 0.20, 1 },
-	gold = { 0.83, 0.69, 0.22, 1 },
-	goldDim = { 0.55, 0.45, 0.18, 1 },
-	text = { 0.92, 0.88, 0.78, 1 },
-	textMuted = { 0.62, 0.58, 0.50, 1 },
-	textDisabled = { 0.45, 0.42, 0.36, 1 },
-	tabIdle = { 0.13, 0.10, 0.08, 1 },
-	tabHover = { 0.20, 0.16, 0.10, 1 },
-	tabSelected = { 0.30, 0.22, 0.10, 1 },
-	rowStripe = { 1, 1, 1, 0.04 },
-	rowHover = { 0.83, 0.69, 0.22, 0.14 },
-	warning = { 1.00, 0.70, 0.28, 1 },
-}
+-- Colours, fonts and spacing come from UI/Layout.lua, already checked by UI/LayoutEngine.lua.
+local settings = ns.Layout.settings
+
+Theme.colors = settings.colors
 
 -- Status indicator colours (kept distinct from the gold accent).
-Theme.status = {
-	ok = { 0.35, 0.80, 0.40, 1 },
-	warning = { 1.00, 0.70, 0.28, 1 },
-	error = { 0.90, 0.30, 0.28, 1 },
-	inactive = { 0.50, 0.48, 0.44, 1 },
-	loading = { 0.95, 0.80, 0.35, 1 },
-	locked = { 0.55, 0.45, 0.18, 1 },
-	empty = { 0.45, 0.42, 0.36, 1 },
-}
+Theme.status = settings.status
 
-Theme.goldHex = "ffd4af37"
-Theme.mutedHex = "ff9e9480"
-Theme.textHex = "ffebe0c7"
-Theme.warningHex = "ffffb347"
+-- Font objects by role, and optional point sizes (0 = the font object's own size).
+Theme.fonts = settings.fonts
+Theme.fontSizes = settings.fontSizes
+Theme.spacing = settings.spacing
+
+Theme.goldHex = "ff" .. settings.textColors.gold
+Theme.mutedHex = "ff" .. settings.textColors.muted
+Theme.textHex = "ff" .. settings.textColors.text
+Theme.warningHex = "ff" .. settings.textColors.warning
+
+local sizeByFont = {}
+for role, font in pairs(Theme.fonts) do
+	if Theme.fontSizes[role] and Theme.fontSizes[role] > 0 then
+		sizeByFont[font] = Theme.fontSizes[role]
+	end
+end
+
+-- FontString:GetFont / SetFont are only called when a size is set in UI/Layout.lua
+-- (unverified on Forever; see README).
+local function applyFontSize(text, fontObject)
+	local size = sizeByFont[fontObject]
+	if not size or not (text.GetFont and text.SetFont) then
+		return
+	end
+	local ok, err = pcall(function()
+		local file, _, flags = text:GetFont()
+		if file then
+			text:SetFont(file, size, flags)
+		end
+	end)
+	if not ok then
+		sizeByFont[fontObject] = nil
+		ns.Warn("Font size from UI/Layout.lua could not be applied (%s); using the default size.", ns.SafeText(err))
+	end
+end
 
 -- Texture paths below are used by Blizzard_SharedXML/Backdrop.lua on the Forever branch.
 Theme.backdrops = {
@@ -81,7 +91,9 @@ function Theme.CreatePanel(parent)
 end
 
 function Theme.CreateText(parent, fontObject, color)
-	local text = parent:CreateFontString(nil, "OVERLAY", fontObject or "GameFontHighlight")
+	fontObject = fontObject or Theme.fonts.body
+	local text = parent:CreateFontString(nil, "OVERLAY", fontObject)
+	applyFontSize(text, fontObject)
 	if color then
 		text:SetTextColor(color[1], color[2], color[3], color[4] or 1)
 	end

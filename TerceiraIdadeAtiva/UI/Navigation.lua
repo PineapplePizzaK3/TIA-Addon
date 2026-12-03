@@ -4,7 +4,6 @@ local _, ns = ...
 -- Navigation.RegisterModule(key, { Create = function(page), Refresh = function(page) }).
 -- Pages are built lazily on first view. A module that errors is replaced by an error
 -- state and is not refreshed again, so one broken tab cannot flood chat or break others.
-local Config = ns.Config
 local Theme = ns.Theme
 local Components = ns.Components
 
@@ -18,7 +17,7 @@ local host
 local selectedKey
 
 local function findTab(key)
-	for _, info in ipairs(Config.TABS) do
+	for _, info in ipairs(ns.Layout.Tabs()) do
 		if info.key == key then
 			return info
 		end
@@ -57,8 +56,9 @@ local function ensurePage(info)
 	end
 
 	page = CreateFrame("Frame", nil, host)
-	page:SetPoint("TOPLEFT", host, "TOPLEFT", 14, -14)
-	page:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -14, 14)
+	local inset = Theme.spacing.pageInset
+	page:SetPoint("TOPLEFT", host, "TOPLEFT", inset, -inset)
+	page:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -inset, inset)
 	page:Hide()
 	pages[info.key] = page
 
@@ -84,7 +84,7 @@ end
 
 local function refreshTabLocks()
 	local isOfficer = ns.Permissions.IsOfficer()
-	for _, info in ipairs(Config.TABS) do
+	for _, info in ipairs(ns.Layout.Tabs()) do
 		local button = tabButtons[info.key]
 		if button then
 			local locked = info.officerOnly and not isOfficer
@@ -100,7 +100,7 @@ function Navigation.Show(key)
 		return
 	end
 	selectedKey = key
-	for _, tabInfo in ipairs(Config.TABS) do
+	for _, tabInfo in ipairs(ns.Layout.Tabs()) do
 		local page = pages[tabInfo.key]
 		if tabInfo.key ~= key and page then
 			page:Hide()
@@ -141,15 +141,16 @@ end
 function Navigation.CreateTabBar(parent, anchor)
 	tabButtons = {}
 	local bar = CreateFrame("Frame", nil, parent)
-	bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
-	bar:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -8)
-	bar:SetHeight(26)
+	local spacing = Theme.spacing
+	bar:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -spacing.headerGap)
+	bar:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -spacing.headerGap)
+	bar:SetHeight(spacing.tabHeight)
 
 	local previous
-	for _, info in ipairs(Config.TABS) do
+	for _, info in ipairs(ns.Layout.Tabs()) do
 		local button = Components.CreateTabButton(bar, info.label)
 		if previous then
-			button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+			button:SetPoint("LEFT", previous, "RIGHT", spacing.tabGap, 0)
 		else
 			button:SetPoint("LEFT", 0, 0)
 		end
@@ -171,8 +172,9 @@ end
 function Navigation.CreateContent(parent, anchor)
 	pages = {}
 	selectedKey = nil
+	local spacing = Theme.spacing
 	host = Theme.CreatePanel(parent)
-	host:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
-	host:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -18, 44)
+	host:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -spacing.contentGap)
+	host:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -spacing.windowPadding, spacing.contentBottom)
 	return host
 end

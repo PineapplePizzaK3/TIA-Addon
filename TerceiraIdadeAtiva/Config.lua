@@ -18,10 +18,8 @@ ns.Config = {
 	PING_COOLDOWN_SECONDS = 10,
 
 	MAIN_WINDOW_NAME = "TerceiraIdadeAtivaMainWindow",
-	WINDOW_WIDTH = 900,
-	WINDOW_HEIGHT = 660,
 
-	-- Tab order is the navigation order. `phase` is the roadmap phase that fills the tab in.
+	-- Every tab the addon has. Order, labels and visibility on screen come from UI/Layout.lua.
 	-- `officerOnly` tabs show a locked message to members; it controls UI access only.
 	TABS = {
 		{

@@ -29,11 +29,11 @@ local function create()
 	frame:Hide()
 	Theme.ApplyBackdrop(frame, "window", colors.background)
 
-	frame.Title = Theme.CreateText(frame, "GameFontNormal", colors.gold)
+	frame.Title = Theme.CreateText(frame, Theme.fonts.normal, colors.gold)
 	frame.Title:SetPoint("TOPLEFT", 12, -10)
 	frame.Title:SetText("Recruitment message due")
 
-	frame.Text = Theme.CreateText(frame, "GameFontHighlightSmall", colors.text)
+	frame.Text = Theme.CreateText(frame, Theme.fonts.small, colors.text)
 	frame.Text:SetPoint("TOPLEFT", frame.Title, "BOTTOMLEFT", 0, -6)
 	frame.Text:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
 	frame.Text:SetJustifyH("LEFT")

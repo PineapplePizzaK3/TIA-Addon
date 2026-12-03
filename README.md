@@ -464,3 +464,44 @@ Type `/console scriptErrors 1` first. Note any error text exactly. You need **tw
 - `luacheck .` with `.luacheckrc` (Lua 5.1 plus the list of game globals): 0 warnings, 0 errors.
 - `lua5.1 tests/run.lua` (from the repository root): 71 tests, all passing. It runs the real addon files against a fake client and covers: loading and login for officer, member, unknown-permission and no-guild cases; the serializer, chunking and malformed input; validation; the write rules for every collection (including a member claiming officer rank inside a message); last-writer-wins and tombstones; the 1 to 2 migration and corrupted SavedVariables; **sync between several simulated clients** (initial sync, offline catch-up, conflicts, loops, throttling and combat lockdown, answers shared between peers, the officer rank setting, rejection of forged officer data); event, announcement, profession, member and roster services; the recruitment rules (single owner, anti-spam, click requirement, channel checks, login pause); and a smoke test that builds every tab with a strict widget list that errors on any method the addon has not declared. `TIA_TEST_SEED=<n>` sets the random seed (sync timing is random; the sync tests were run with 40 different seeds).
 - **Not verified:** everything that needs the real client: actual layout and text fit, real API return values and formats, the real throttle, taint, and hardware-event sending.
+
+---
+
+## 13. Configurable UI layout (`UI/Layout.lua`)
+
+The look and arrangement of the window come from one settings file, `TerceiraIdadeAtiva/UI/Layout.lua`. The shipped file reproduces the layout exactly as it was before (a test checks every block position against the old hand-placed numbers). Edit it by hand, or use the **TIA Guild Hub UI Editor** canvas in Cursor, which previews the window and exports a complete `Layout.lua` to paste over the file. Then `/reload`.
+
+### 13.1 What can be changed
+
+| Section | Settings |
+|---|---|
+| `window` | `width` (700 to 1600), `height` (500 to 1100), `showFooter` |
+| `colors` | All 15 theme colours (background, panels, borders, gold, text levels, tab states, row stripe and hover, warning), as `{ r, g, b, a }` from 0 to 1 |
+| `status` | The 7 status indicator colours (ok, warning, error, inactive, loading, locked, empty) |
+| `textColors` | The 4 colours used inside text colour codes (`gold`, `muted`, `text`, `warning`), as `"rrggbb"` |
+| `fonts` | Font object per role (`large`, `normal`, `body`, `small`): one of `GameFontNormalLarge`, `GameFontNormal`, `GameFontHighlight`, `GameFontHighlightSmall` |
+| `fontSizes` | Optional point size per role (6 to 32); 0 keeps the font's own size |
+| `spacing` | Window padding, header height, logo size, gaps, tab height/gap/minimum width/padding, content margins, tab page inset, heading height, footer offsets |
+| `header` | `logoText` (up to 6 characters) |
+| `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 7 tabs |
+| `pages.<tab>` | `leftWidth`, `columnGap`, and a `blocks` list: order, `visible`, `column` (`"full"`, `"left"`, `"right"`), `gap` above, `height` (number, `"fill"` or `"auto"`), `width` (number or 0 for automatic) |
+
+Blocks per tab: Overview `stats`, `announcements`, `events`, `links`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
+
+Placement rule: `"full"` blocks span the width. Consecutive left/right blocks form a band; each column stacks downwards from the top of the band, and a column that is alone in its band takes the whole width. `"fill"` reaches the bottom only for the last block of a column in the last band; anywhere else it falls back to 120 pixels.
+
+### 13.2 Safety
+
+- `UI/LayoutEngine.lua` holds the built-in defaults and checks every value (type, range, allowed names). A missing value keeps its default; an invalid one keeps its default and is listed in one chat warning at login. Unknown tab or block keys are ignored, missing ones are added back at the end, and at least one tab always stays visible.
+- Hiding a tab removes it from the tab bar and the Overview quick links only. Officer-only tabs stay officer-only (that flag lives in `Config.lua` and is not a layout setting), and hiding the Administration tab also hides the sync controls on this computer.
+- Text settings refuse `|` so they cannot carry colour or link escape codes.
+- Textures (window border and background, panel border) are not configurable.
+
+### 13.3 Unverified
+
+- `FontString:GetFont()` / `FontString:SetFont(file, size, flags)` are called only when a `fontSizes` value is not 0. They are standard widget methods but not confirmed on Forever; if they fail, the addon warns once and keeps the default size.
+- Text fit with other window sizes, gaps or fonts has not been checked in the game. Block contents keep their fixed internal sizes, so very narrow blocks can clip text.
+
+### 13.4 Offline checks
+
+`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 80 tests, including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.

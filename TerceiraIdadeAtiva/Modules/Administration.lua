@@ -43,8 +43,6 @@ end
 
 local function createSync(page, parent)
 	local panel = Components.CreatePanel(parent, "Synchronisation")
-	panel:SetPoint("TOPLEFT", 0, 0)
-	panel:SetSize(410, 190)
 
 	keyValues(panel, { "Status", "Members online with the addon", "Last data received", "Waiting to send", "Messages" }, panel.Divider, 190)
 
@@ -101,12 +99,10 @@ local function rankValues()
 	return values
 end
 
-local function createOfficerRank(page, parent, anchor)
+local function createOfficerRank(page, parent)
 	local panel = Components.CreatePanel(parent, "Who counts as officer")
-	panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMLEFT", 410, 0)
 
-	panel.Info = Theme.CreateText(panel, "GameFontHighlightSmall", colors.textMuted)
+	panel.Info = Theme.CreateText(panel, Theme.fonts.small, colors.textMuted)
 	panel.Info:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6)
 	panel.Info:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 	panel.Info:SetJustifyH("LEFT")
@@ -165,9 +161,6 @@ end
 
 local function createPeers(page, parent)
 	local panel = Components.CreatePanel(parent, "Members seen online with the addon")
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 418, 0)
-	panel:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-	panel:SetHeight(168)
 	panel.List = Forms.CreateList(panel, {
 		{ label = "Member", width = 200 },
 		{ label = "Last heard" },
@@ -189,19 +182,17 @@ end
 
 -- Data and tools ------------------------------------------------------------------------------------------
 
-local function createTools(page, parent, anchor)
+local function createTools(page, parent)
 	local panel = Components.CreatePanel(parent, "Data and tools")
-	panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
-	panel.Counts = Theme.CreateText(panel, "GameFontHighlightSmall", colors.text)
+	panel.Counts = Theme.CreateText(panel, Theme.fonts.small, colors.text)
 	panel.Counts:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6)
 	panel.Counts:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 	panel.Counts:SetJustifyH("LEFT")
 	panel.Counts:SetJustifyV("TOP")
 	panel.Counts:SetHeight(30)
 
-	panel.Rejected = Theme.CreateText(panel, "GameFontHighlightSmall", colors.textMuted)
+	panel.Rejected = Theme.CreateText(panel, Theme.fonts.small, colors.textMuted)
 	panel.Rejected:SetPoint("TOPLEFT", panel.Counts, "BOTTOMLEFT", 0, -6)
 	panel.Rejected:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 	panel.Rejected:SetJustifyH("LEFT")
@@ -290,9 +281,15 @@ function Tab.Create(page)
 	page.Gate = Components.CreateOfficerGate(page, heading.Divider, "Administration is for guild officers.")
 	local officer = page.Gate.Officer
 	page.Sync = createSync(page, officer)
-	page.Rank = createOfficerRank(page, officer, page.Sync)
+	page.Rank = createOfficerRank(page, officer)
 	page.Peers = createPeers(page, officer)
-	page.Tools = createTools(page, officer, page.Peers)
+	page.Tools = createTools(page, officer)
+	ns.Layout.Arrange(officer, "administration", {
+		sync = page.Sync,
+		officerRank = page.Rank,
+		peers = page.Peers,
+		tools = page.Tools,
+	}, 0)
 end
 
 function Tab.Refresh(page)

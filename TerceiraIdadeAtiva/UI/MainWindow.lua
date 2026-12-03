@@ -27,9 +27,10 @@ function MainWindow.Refresh()
 end
 
 local function createFooter(parent)
-	local footer = Theme.CreateText(parent, "GameFontHighlightSmall", Theme.colors.textMuted)
-	footer:SetPoint("BOTTOMLEFT", 20, 18)
-	footer:SetPoint("BOTTOMRIGHT", -20, 18)
+	local spacing = Theme.spacing
+	local footer = Theme.CreateText(parent, Theme.fonts.small, Theme.colors.textMuted)
+	footer:SetPoint("BOTTOMLEFT", spacing.footerX, spacing.footerY)
+	footer:SetPoint("BOTTOMRIGHT", -spacing.footerX, spacing.footerY)
 	footer:SetJustifyH("LEFT")
 	footer:SetText(("v%s  |  schema %s  |  Data is stored only on this computer. Members who are offline cannot receive updates."):format(
 		ns.version,
@@ -40,7 +41,8 @@ end
 
 local function create()
 	frame = CreateFrame("Frame", Config.MAIN_WINDOW_NAME, UIParent, "BackdropTemplate")
-	frame:SetSize(Config.WINDOW_WIDTH, Config.WINDOW_HEIGHT)
+	local window = ns.Layout.settings.window
+	frame:SetSize(window.width, window.height)
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
@@ -72,6 +74,9 @@ local function create()
 	frame.TabBar = ns.Navigation.CreateTabBar(frame, frame.Header.Divider)
 	frame.Content = ns.Navigation.CreateContent(frame, frame.TabBar)
 	frame.Footer = createFooter(frame)
+	if not window.showFooter then
+		frame.Footer:Hide()
+	end
 
 	frame:SetScript("OnShow", function()
 		ns.Roster.Request()
@@ -85,7 +90,7 @@ local function create()
 		ns.Debug("UISpecialFrames not available; Escape will not close the window.")
 	end
 
-	ns.Navigation.Show(Config.TABS[1].key)
+	ns.Navigation.Show(ns.Layout.Tabs()[1].key)
 end
 
 function MainWindow.Show()

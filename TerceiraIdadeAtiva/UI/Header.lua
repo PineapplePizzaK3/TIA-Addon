@@ -11,19 +11,20 @@ ns.Header = Header
 local colors = Theme.colors
 
 function Header.Create(parent)
+	local spacing = Theme.spacing
 	local header = CreateFrame("Frame", nil, parent)
-	header:SetPoint("TOPLEFT", 18, -18)
-	header:SetPoint("TOPRIGHT", -18, -18)
-	header:SetHeight(70)
+	header:SetPoint("TOPLEFT", spacing.windowPadding, -spacing.windowPadding)
+	header:SetPoint("TOPRIGHT", -spacing.windowPadding, -spacing.windowPadding)
+	header:SetHeight(spacing.headerHeight)
 
 	-- Placeholder until the guild has a real logo texture to ship.
 	local logo = Theme.CreatePanel(header)
-	logo:SetSize(60, 60)
+	logo:SetSize(spacing.logoSize, spacing.logoSize)
 	logo:SetPoint("LEFT", 0, 0)
 	logo:SetBackdropBorderColor(unpack(colors.gold))
-	local logoText = Theme.CreateText(logo, "GameFontNormalLarge", colors.gold)
+	local logoText = Theme.CreateText(logo, Theme.fonts.large, colors.gold)
 	logoText:SetPoint("CENTER")
-	logoText:SetText("TIA")
+	logoText:SetText(ns.Layout.settings.header.logoText)
 	Components.SetTooltip(logo, "Guild logo", "Placeholder. A guild crest can replace this later.")
 	logo:EnableMouse(true)
 	logo:SetScript("OnEnter", function(self)
@@ -32,14 +33,14 @@ function Header.Create(parent)
 	logo:SetScript("OnLeave", Components.HideTooltip)
 	header.Logo = logo
 
-	header.Title = Theme.CreateText(header, "GameFontNormalLarge", colors.gold)
+	header.Title = Theme.CreateText(header, Theme.fonts.large, colors.gold)
 	header.Title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -2)
 	header.Title:SetText(Config.DISPLAY_NAME)
 
-	header.Guild = Theme.CreateText(header, "GameFontHighlight", colors.text)
+	header.Guild = Theme.CreateText(header, Theme.fonts.body, colors.text)
 	header.Guild:SetPoint("TOPLEFT", header.Title, "BOTTOMLEFT", 0, -6)
 
-	header.Character = Theme.CreateText(header, "GameFontHighlight", colors.text)
+	header.Character = Theme.CreateText(header, Theme.fonts.body, colors.text)
 	header.Character:SetPoint("TOPLEFT", header.Guild, "BOTTOMLEFT", 0, -4)
 
 	header.Sync = Components.CreateStatusIndicator(header, "inactive", "Sync: starting")

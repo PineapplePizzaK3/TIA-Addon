@@ -92,7 +92,7 @@ local function createEditor(page, parent)
 	local editor = CreateFrame("Frame", nil, parent)
 	editor:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	editor:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
-	editor.Heading = Theme.CreateText(editor, "GameFontNormal", colors.text)
+	editor.Heading = Theme.CreateText(editor, Theme.fonts.normal, colors.text)
 	editor.Heading:SetPoint("TOPLEFT", 0, 0)
 
 	local lim = ns.Validation.LIMITS
@@ -161,7 +161,7 @@ local function createEditor(page, parent)
 end
 
 local function line(detail, anchor, font, color, gap, height)
-	local text = Theme.CreateText(detail, font or "GameFontHighlightSmall", color or colors.text)
+	local text = Theme.CreateText(detail, font or Theme.fonts.small, color or colors.text)
 	text:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, gap or -4)
 	text:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	text:SetJustifyH("LEFT")
@@ -177,7 +177,7 @@ local function createDetail(page, parent)
 	detail:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	detail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	detail.Title = Theme.CreateText(detail, "GameFontNormalLarge", colors.text)
+	detail.Title = Theme.CreateText(detail, Theme.fonts.large, colors.text)
 	detail.Title:SetPoint("TOPLEFT", 0, 0)
 	detail.Title:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Title:SetJustifyH("LEFT")
@@ -287,7 +287,7 @@ local function createDetail(page, parent)
 end
 
 function Tab.Create(page)
-	local heading = Components.CreateModuleHeading(page, "Events", "Guild events with sign-ups. Times are shown in your computer's time zone.")
+	Components.CreateModuleHeading(page, "Events", "Guild events with sign-ups. Times are shown in your computer's time zone.")
 
 	page.List = Forms.CreateList(page, {
 		{ label = "When", width = 116 },
@@ -301,15 +301,16 @@ function Tab.Create(page)
 			Tab.Refresh(page)
 		end,
 	})
-	page.List:SetPoint("TOPLEFT", heading.Divider, "BOTTOMLEFT", 0, -10)
-	page.List:SetWidth(450)
 	page.List:SetEmptyState("empty", "No upcoming events", "Officers can create one with New event.")
 
 	page.Panel = Components.CreatePanel(page, "Event")
-	page.Panel:SetPoint("TOPLEFT", page.List, "TOPRIGHT", 8, 0)
-	page.Panel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
 	page.Detail = createDetail(page, page.Panel)
 	page.Editor = createEditor(page, page.Panel)
+
+	ns.Layout.Arrange(page, "events", {
+		list = page.List,
+		details = page.Panel,
+	}, Theme.spacing.headingHeight)
 end
 
 local function capacityText(event, counts)

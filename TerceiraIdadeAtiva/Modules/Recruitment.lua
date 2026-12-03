@@ -58,8 +58,6 @@ end
 
 local function createSession(page, parent)
 	local panel = Components.CreatePanel(parent, "Session")
-	panel:SetPoint("TOPLEFT", 0, 0)
-	panel:SetSize(410, 164)
 
 	panel.Rows = {}
 	local previous = panel.Divider
@@ -118,17 +116,15 @@ end
 
 -- Message panel ----------------------------------------------------------------------------------
 
-local function createMessage(page, parent, anchor)
+local function createMessage(page, parent)
 	local panel = Components.CreatePanel(parent, "Next message")
-	panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMLEFT", 410, 0)
 
-	panel.Which = Theme.CreateText(panel, "GameFontHighlightSmall", colors.gold)
+	panel.Which = Theme.CreateText(panel, Theme.fonts.small, colors.gold)
 	panel.Which:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -8)
 	panel.Which:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 	panel.Which:SetJustifyH("LEFT")
 
-	panel.Text = Theme.CreateText(panel, "GameFontHighlight", colors.text)
+	panel.Text = Theme.CreateText(panel, Theme.fonts.body, colors.text)
 	panel.Text:SetPoint("TOPLEFT", panel.Which, "BOTTOMLEFT", 0, -6)
 	panel.Text:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 	panel.Text:SetJustifyH("LEFT")
@@ -161,7 +157,7 @@ local function createMessage(page, parent, anchor)
 	panel.Feedback:SetPoint("LEFT", panel.Skip, "RIGHT", 8, 0)
 	panel.Feedback:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
 
-	panel.Blocked = Theme.CreateText(panel, "GameFontHighlightSmall", colors.warning)
+	panel.Blocked = Theme.CreateText(panel, Theme.fonts.small, colors.warning)
 	panel.Blocked:SetPoint("TOPLEFT", panel.Send, "BOTTOMLEFT", 0, -6)
 	panel.Blocked:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 	panel.Blocked:SetJustifyH("LEFT")
@@ -222,9 +218,6 @@ end
 
 local function createSettings(page, parent)
 	local panel = Components.CreatePanel(parent, "Settings (shared with all officers)")
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 418, 0)
-	panel:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-	panel:SetHeight(142)
 
 	panel.Channel = Forms.CreateCycle(panel, {
 		width = 396,
@@ -283,10 +276,8 @@ local function loadTemplate(page, template)
 	panel.Delete:SetDisabledState(template == nil, "Select a template first.")
 end
 
-local function createTemplates(page, parent, anchor)
+local function createTemplates(page, parent)
 	local panel = Components.CreatePanel(parent, "Templates")
-	panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
 
 	panel.List = Forms.CreateList(panel, {
 		{ label = "Name", width = 220 },
@@ -367,9 +358,15 @@ function Tab.Create(page)
 	local officer = page.Gate.Officer
 
 	page.Session = createSession(page, officer)
-	page.Message = createMessage(page, officer, page.Session)
+	page.Message = createMessage(page, officer)
 	page.Settings = createSettings(page, officer)
-	page.Templates = createTemplates(page, officer, page.Settings)
+	page.Templates = createTemplates(page, officer)
+	ns.Layout.Arrange(officer, "recruitment", {
+		session = page.Session,
+		message = page.Message,
+		settings = page.Settings,
+		templates = page.Templates,
+	}, 0)
 	loadSettings(page)
 	loadTemplate(page, nil)
 end
