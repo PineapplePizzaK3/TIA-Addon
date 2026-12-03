@@ -1,5 +1,13 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (minimap quick access)
+
+- The addon now has an icon and a tooltip in the minimap addon list (Addon Compartment): TOC `IconTexture`, `AddonCompartmentFuncOnEnter` and `AddonCompartmentFuncOnLeave` next to the existing click function. Left-click toggles the window; right-click opens the Settings tab (right-click on the list entry is untested).
+- New native round minimap button, built without libraries: left-click toggles the window, right-click opens the Settings tab, drag it around the minimap (position saved), tooltip with name, version and hints. Every game call is guarded.
+- New **Minimap button** panel in the Settings tab (show/hide, reset position) and `/tia minimap [on|off|reset]`. Settings live in `settings.minimap` (no schema change).
+- `UI/Layout.lua` has a new `minimap` section (size, icon, border, default angle and distance, strata, colours) validated by `UI/LayoutEngine.lua`; the Settings page gained a `minimap` block.
+- `/tia diag` prints the minimap button and compartment status. New `MainWindow.OpenTab(key)`. 21 new offline tests; not yet tested in game, see README section 15.
+
 ## Unreleased (enemy target alert)
 
 - New alert when a hostile player starts targeting you: a large fading message with the player's name and level (`ALERTA: Name (Nv 58) está te targetando!`, `Nv ??` when unknown) plus a warning sound. Per-player cooldown, one sound per second, quiet during loading screens, while dead and in sanctuaries. Secret values and API errors are guarded; nothing is sent to chat. Not yet tested in game; see README section 14 for what is unverified.

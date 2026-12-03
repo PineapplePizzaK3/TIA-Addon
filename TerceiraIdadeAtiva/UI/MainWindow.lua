@@ -110,6 +110,15 @@ function MainWindow.Show()
 	frame:Show()
 end
 
+-- Opens the window on a tab (used by the minimap button). An unknown or hidden tab key leaves
+-- the current tab as it is.
+function MainWindow.OpenTab(key)
+	MainWindow.Show()
+	if frame and frame:IsShown() then
+		ns.Navigation.Show(key)
+	end
+end
+
 function MainWindow.Hide()
 	if frame then
 		frame:Hide()

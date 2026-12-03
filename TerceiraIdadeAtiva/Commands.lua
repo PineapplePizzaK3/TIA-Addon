@@ -9,6 +9,7 @@ local HELP = {
 	"/tia sync - ask online members to compare guild data now",
 	"/tia resetpos - move the window back to the centre",
 	"/tia alert [test|on|off] - enemy target alert: show a sample, switch on or off, or show its status",
+	"/tia minimap [on|off|reset] - show or hide the minimap button, or put it back at its default place",
 	"/tia version - show addon and data versions",
 }
 
@@ -58,6 +59,31 @@ commands.alert = function(arg)
 		ns.Print("Use /tia alert test, /tia alert on or /tia alert off.")
 	else
 		ns.Warn("Unknown option \"%s\". Use /tia alert test, on or off.", arg)
+	end
+end
+
+commands.minimap = function(arg)
+	if arg == "on" or arg == "off" then
+		local ok, reason = ns.MinimapButton.SetHidden(arg == "off")
+		if ok then
+			ns.Print("Minimap button %s.", arg == "on" and "|cff55ff55shown|r" or "|cffff5555hidden|r")
+			ns.Navigation.Refresh()
+		else
+			ns.Warn("%s", tostring(reason))
+		end
+	elseif arg == "reset" then
+		local ok, reason = ns.MinimapButton.Reset()
+		if ok then
+			ns.Print("Minimap button shown at its default place.")
+			ns.Navigation.Refresh()
+		else
+			ns.Warn("%s", tostring(reason))
+		end
+	elseif arg == "" then
+		ns.Print("%s", ns.MinimapIcon.StatusLine())
+		ns.Print("Use /tia minimap on, off or reset.")
+	else
+		ns.Warn("Unknown option \"%s\". Use /tia minimap on, off or reset.", arg)
 	end
 end
 

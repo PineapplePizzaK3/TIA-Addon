@@ -105,6 +105,29 @@ ns.LayoutSettings = {
 		fadeOut = 0.8,
 		format = "ALERTA: {name} (Nv {level}) est\195\161 te targetando!",
 	},
+	-- Minimap button (UI/MinimapButton.lua). size: outer diameter in pixels; iconSize: icon diameter
+	-- (must fit inside size minus the border on both sides); borderWidth: ring thickness.
+	-- defaultAngle: where the button sits until the player drags it (degrees; 0 = right of the
+	-- minimap, 90 = above it, 225 = bottom left). radiusOffset: pixels from the minimap edge to the
+	-- button centre; fallbackRadius: distance used when the game does not report the minimap size.
+	-- icon: texture path (keep it equal to `## IconTexture` in the .toc, which cannot read this
+	-- file); iconTrim: share of the icon cropped from each edge to hide its built-in border.
+	-- strata and frameLevel decide what the button is drawn above. Colours as above.
+	minimap = {
+		size = 32,
+		iconSize = 22,
+		borderWidth = 2,
+		defaultAngle = 225,
+		radiusOffset = 5,
+		fallbackRadius = 105,
+		strata = "MEDIUM",
+		frameLevel = 8,
+		icon = "Interface\\Icons\\ACHIEVEMENT_GUILDPERK_MOBILEBANKING",
+		iconTrim = 0.08,
+		borderColor = { 0.55, 0.45, 0.18, 1 },
+		backgroundColor = { 0.06, 0.05, 0.04, 1 },
+		highlightColor = { 1, 1, 1, 0.25 },
+	},
 	tabs = {
 		{ key = "overview", label = "Overview", visible = true },
 		{ key = "members", label = "Members", visible = true },
@@ -185,6 +208,7 @@ ns.LayoutSettings = {
 			columnGap = 8,
 			blocks = {
 				{ key = "alert", visible = true, column = "left", gap = 0, height = "fill", width = 0 },
+				{ key = "minimap", visible = true, column = "right", gap = 0, height = 214, width = 0 },
 			},
 		},
 	},

@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- Settings tab: choices that only affect this computer. Today it holds the enemy target
--- alert (Services/TargetAlert.lua). Nothing here is shared with the guild.
+-- alert (Services/TargetAlert.lua) and the minimap button (Services/MinimapIcon.lua).
+-- Nothing here is shared with the guild.
 local Theme = ns.Theme
 local Components = ns.Components
 local Forms = ns.Forms
@@ -173,14 +174,72 @@ local function refreshAlert(panel)
 	panel.Status:SetText(ns.TargetAlert.StatusLine())
 end
 
+local function createMinimap(page, parent)
+	local panel = Components.CreatePanel(parent, "Minimap button")
+
+	panel.Info = Theme.CreateText(panel, Theme.fonts.small, colors.textMuted)
+	panel.Info:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6)
+	panel.Info:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+	panel.Info:SetJustifyH("LEFT")
+	panel.Info:SetJustifyV("TOP")
+	panel.Info:SetHeight(56)
+	panel.Info:SetText("A round button on the minimap: left-click opens or closes this window, right-click opens Settings, drag it around the minimap. The addon list button next to the minimap lists this addon as well.")
+
+	panel.Show = Forms.CreateToggle(panel, "Show the minimap button", {
+		tooltip = "Minimap button",
+		tooltipLines = "Same as /tia minimap on and /tia minimap off. The entry in the minimap addon list is not affected.",
+		onChange = function(checked)
+			local ok, reason = ns.MinimapButton.SetHidden(not checked)
+			if ok then
+				panel.Feedback:Set("ok", "Saved.")
+			else
+				panel.Feedback:Set("error", reason)
+			end
+			Tab.Refresh(page)
+		end,
+	})
+	panel.Show:SetPoint("TOPLEFT", panel.Info, "BOTTOMLEFT", 0, -8)
+
+	panel.ResetButton = Components.CreateButton(panel, "Reset position", {
+		width = 130,
+		tooltip = "Reset position",
+		tooltipLines = "Shows the button again at its default place (same as /tia minimap reset).",
+		onClick = function()
+			local ok, reason = ns.MinimapButton.Reset()
+			panel.Feedback:Set(ok and "ok" or "error", ok and "Button moved back to its default place." or reason)
+			Tab.Refresh(page)
+		end,
+	})
+	panel.ResetButton:SetPoint("TOPLEFT", panel.Show, "BOTTOMLEFT", 0, -12)
+
+	panel.Feedback = Forms.CreateFeedback(panel)
+	panel.Feedback:SetPoint("LEFT", panel.ResetButton, "RIGHT", 10, 0)
+	panel.Feedback:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+
+	panel.Status = Theme.CreateText(panel, Theme.fonts.small, colors.textMuted)
+	panel.Status:SetPoint("TOPLEFT", panel.ResetButton, "BOTTOMLEFT", 0, -12)
+	panel.Status:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+	panel.Status:SetJustifyH("LEFT")
+	panel.Status:SetJustifyV("TOP")
+	panel.Status:SetHeight(30)
+	return panel
+end
+
+local function refreshMinimap(panel)
+	panel.Show:SetChecked(not ns.MinimapIcon.IsHidden())
+	panel.Status:SetText(ns.MinimapIcon.StatusLine())
+end
+
 function Tab.Create(page)
 	Components.CreateModuleHeading(page, "Settings", "Choices that only affect this computer.")
 	page.Alert = createAlert(page, page)
-	ns.Layout.Arrange(page, "settings", { alert = page.Alert }, Theme.spacing.headingHeight)
+	page.Minimap = createMinimap(page, page)
+	ns.Layout.Arrange(page, "settings", { alert = page.Alert, minimap = page.Minimap }, Theme.spacing.headingHeight)
 end
 
 function Tab.Refresh(page)
 	refreshAlert(page.Alert)
+	refreshMinimap(page.Minimap)
 end
 
 ns.Navigation.RegisterModule("settings", Tab)

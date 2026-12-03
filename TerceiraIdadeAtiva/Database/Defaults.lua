@@ -24,6 +24,12 @@ function Defaults.Get()
 				durationSeconds = 4,
 				zoneFilter = "sanctuary",
 			},
+			-- Minimap button (Services/MinimapIcon.lua). Local to this computer, never synced.
+			-- `angle` is in degrees around the minimap; a new database starts at the angle from UI/Layout.lua.
+			minimap = {
+				hide = false,
+				angle = (ns.Layout and ns.Layout.settings.minimap.defaultAngle) or 225,
+			},
 			window = {
 				point = "CENTER",
 				relativePoint = "CENTER",

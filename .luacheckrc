@@ -11,11 +11,14 @@ globals = {
 	"SlashCmdList",
 	"TerceiraIdadeAtivaDB",
 	"TerceiraIdadeAtiva_OnCompartmentClick",
+	"TerceiraIdadeAtiva_OnCompartmentEnter",
+	"TerceiraIdadeAtiva_OnCompartmentLeave",
 }
 
 -- Game globals this addon reads. Only names listed in the README compatibility report
 -- (or standard widget API) belong here; luacheck will flag any other global.
 read_globals = {
+	"AddonCompartmentFrame",
 	"C_AddOns",
 	"C_ChatInfo",
 	"C_GuildInfo",
@@ -27,6 +30,7 @@ read_globals = {
 	"Enum",
 	"GameTooltip",
 	"GetBuildInfo",
+	"GetCursorPosition",
 	"GetChannelList",
 	"GetChannelName",
 	"GetGuildRosterInfo",
@@ -37,6 +41,7 @@ read_globals = {
 	"GetNumGuildMembers",
 	"GetTime",
 	"InCombatLockdown",
+	"Minimap",
 	"IsGuildLeader",
 	"IsInGuild",
 	"NameUtil",

@@ -121,7 +121,8 @@ local EXPECTED = {
 	},
 	settings = {
 		start = 44,
-		{ "alert", 0, 44, nil, nil },
+		{ "alert", 0, 44, 417, nil },
+		{ "minimap", 425, 44, nil, 214 },
 	},
 }
 
