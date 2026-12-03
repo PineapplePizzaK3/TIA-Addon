@@ -34,6 +34,7 @@ ns.LayoutSettings = {
 		rowStripe = { 1, 1, 1, 0.04 },
 		rowHover = { 0.83, 0.69, 0.22, 0.14 },
 		warning = { 1, 0.7, 0.28, 1 },
+		dropdownList = { 0.07, 0.058, 0.045, 0.98 },
 	},
 	status = {
 		ok = { 0.35, 0.8, 0.4, 1 },
@@ -80,6 +81,17 @@ ns.LayoutSettings = {
 	},
 	header = {
 		logoText = "TIA",
+	},
+	-- Dropdown buttons (UI/Dropdown.lua): the list that opens under a button. rowHeight and
+	-- padding are pixels, maxRows is how many rows show before the list scrolls, minWidth is the
+	-- narrowest the list gets, strata must be above the main window: DIALOG, FULLSCREEN,
+	-- FULLSCREEN_DIALOG or TOOLTIP. The list background is colors.dropdownList.
+	dropdown = {
+		rowHeight = 22,
+		maxRows = 10,
+		minWidth = 120,
+		padding = 3,
+		strata = "FULLSCREEN_DIALOG",
 	},
 	-- Enemy target alert message (Services/TargetAlert.lua, UI/TargetAlertFrame.lua).
 	-- anchor: screen point of UIParent the message is attached to (TOPLEFT, TOP, TOPRIGHT, LEFT,

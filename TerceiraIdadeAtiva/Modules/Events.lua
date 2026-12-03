@@ -194,7 +194,7 @@ local function createDetail(page, parent)
 	detail.Participants:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Participants:SetEmptyState("empty", "Nobody signed up yet", "")
 
-	detail.Role = Forms.CreateCycle(detail, { width = 120, prefix = "Role: ", values = ROLE_VALUES })
+	detail.Role = Forms.CreateDropdown(detail, { width = 120, prefix = "Role: ", values = ROLE_VALUES })
 	detail.Role:SetPoint("TOPLEFT", detail.Participants, "BOTTOMLEFT", 0, -6)
 	detail.SignUp = Components.CreateButton(detail, "Sign up", { width = 90 })
 	detail.SignUp:SetPoint("LEFT", detail.Role, "RIGHT", 6, 0)

@@ -17,6 +17,7 @@ Theme.status = settings.status
 Theme.fonts = settings.fonts
 Theme.fontSizes = settings.fontSizes
 Theme.spacing = settings.spacing
+Theme.dropdown = settings.dropdown
 
 Theme.goldHex = "ff" .. settings.textColors.gold
 Theme.mutedHex = "ff" .. settings.textColors.muted

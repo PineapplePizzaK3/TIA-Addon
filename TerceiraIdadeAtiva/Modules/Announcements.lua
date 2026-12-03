@@ -86,7 +86,7 @@ local function createEditor(page, parent)
 	for _, priority in ipairs(ns.Validation.PRIORITIES) do
 		values[#values + 1] = { value = priority, label = priority }
 	end
-	editor.Priority = Forms.CreateCycle(editor, { width = 140, prefix = "Priority: ", values = values })
+	editor.Priority = Forms.CreateDropdown(editor, { width = 160, prefix = "Priority: ", values = values })
 	editor.Priority:SetPoint("TOPLEFT", editor.Message, "BOTTOMLEFT", 0, -8)
 
 	local expiryLabel = Forms.CreateLabel(editor, "Expires in days (0 = never)")

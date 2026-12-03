@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Input and list widgets built from plain frames (no Blizzard templates besides
--- BackdropTemplate). UNVERIFIED on Forever until tested in game: EditBox with SetFontObject /
+-- BackdropTemplate); the dropdown button lives in UI/Dropdown.lua. UNVERIFIED on Forever until tested in game: EditBox with SetFontObject /
 -- SetAutoFocus / SetTextInsets / SetMultiLine / OnCursorChanged, SetClipsChildren,
 -- EnableMouseWheel and OnMouseWheel (see README, Phase 3-7 unverified list).
 local Theme = ns.Theme
@@ -132,72 +132,6 @@ function Forms.CreateEditBox(parent, options)
 
 	field:SetValue("")
 	return field
-end
-
--- Cycle button ----------------------------------------------------------------------------------
-
--- options: width, prefix ("Role: "), values = { { value = x, label = "text" }, ... },
--- onChange(value). Each click moves to the next value.
-function Forms.CreateCycle(parent, options)
-	options = options or {}
-	local values = options.values or {}
-	local index = 1
-
-	local button
-	local function paint()
-		local current = values[index]
-		button:SetLabel((options.prefix or "") .. (current and current.label or "-"))
-	end
-
-	button = Components.CreateButton(parent, "", {
-		width = options.width or 160,
-		tooltip = options.tooltip,
-		tooltipLines = options.tooltipLines or "Click to change.",
-		onClick = function(self)
-			self:Step()
-		end,
-	})
-
-	function button:Step()
-		if #values == 0 then
-			return
-		end
-		index = index % #values + 1
-		paint()
-		if options.onChange then
-			options.onChange(values[index].value)
-		end
-	end
-
-	function button:SetValues(newValues, keep)
-		local previous = keep and values[index] and values[index].value
-		values = newValues or {}
-		index = 1
-		if previous ~= nil then
-			for position, item in ipairs(values) do
-				if item.value == previous then
-					index = position
-				end
-			end
-		end
-		paint()
-	end
-
-	function button:SetValue(value)
-		for position, item in ipairs(values) do
-			if item.value == value then
-				index = position
-			end
-		end
-		paint()
-	end
-
-	function button:GetValue()
-		return values[index] and values[index].value
-	end
-
-	paint()
-	return button
 end
 
 -- Checkbox ------------------------------------------------------------------------------------------

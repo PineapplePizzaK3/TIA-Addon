@@ -113,7 +113,7 @@ local function createOfficerRank(page, parent)
 	local last = keyValues(panel, { "Trust mode", "Your account" }, panel.Info, 90)
 	panel.Rows["Trust mode"]:SetHeight(18)
 
-	panel.Rank = Forms.CreateCycle(panel, { width = 200, prefix = "Officers: ", values = rankValues() })
+	panel.Rank = Forms.CreateDropdown(panel, { width = 200, prefix = "Officers: ", values = rankValues() })
 	panel.Rank:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -8)
 	panel.Apply = Components.CreateButton(panel, "Apply", { width = 70 })
 	panel.Apply:SetPoint("LEFT", panel.Rank, "RIGHT", 6, 0)

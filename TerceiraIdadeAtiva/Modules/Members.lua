@@ -214,8 +214,8 @@ local function createFilters(page)
 	})
 	page.Online:SetPoint("LEFT", page.Search, "RIGHT", 10, 0)
 
-	page.ClassFilter = Forms.CreateCycle(bar, {
-		width = 150,
+	page.ClassFilter = Forms.CreateDropdown(bar, {
+		width = 170,
 		prefix = "Class: ",
 		values = { { value = false, label = "All" } },
 		onChange = function(value)
@@ -225,7 +225,7 @@ local function createFilters(page)
 	})
 	page.ClassFilter:SetPoint("LEFT", page.Online, "RIGHT", 10, 0)
 
-	page.RankFilter = Forms.CreateCycle(bar, {
+	page.RankFilter = Forms.CreateDropdown(bar, {
 		width = 160,
 		prefix = "Rank: ",
 		values = { { value = false, label = "All" } },
@@ -236,7 +236,7 @@ local function createFilters(page)
 	})
 	page.RankFilter:SetPoint("LEFT", page.ClassFilter, "RIGHT", 6, 0)
 
-	page.Sort = Forms.CreateCycle(bar, {
+	page.Sort = Forms.CreateDropdown(bar, {
 		width = 140,
 		prefix = "Sort: ",
 		values = SORT_VALUES,

@@ -26,4 +26,19 @@ function Helpers.Join(world, character, root, options)
 	return client
 end
 
+-- Opens a dropdown and clicks the row with this label, as a player would. Returns true when found.
+function Helpers.Choose(client, dropdown, label)
+	if not dropdown:IsOpen() then
+		dropdown:Click()
+	end
+	local popup = client.ns.Dropdown.GetPopup()
+	for _, row in ipairs(popup.rows) do
+		if row:IsShown() and row.Label:GetText() == label then
+			row:Click()
+			return true
+		end
+	end
+	return false
+end
+
 return Helpers
