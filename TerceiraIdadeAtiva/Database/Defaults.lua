@@ -14,6 +14,16 @@ function Defaults.Get()
 		settings = {
 			debug = false,
 			syncEnabled = true,
+			-- Enemy target alert (Services/TargetAlert.lua). Local to this computer, never synced.
+			alert = {
+				enabled = true,
+				sound = true,
+				soundKey = "RAID_WARNING",
+				channel = "SFX",
+				cooldownSeconds = 5,
+				durationSeconds = 4,
+				zoneFilter = "sanctuary",
+			},
 			window = {
 				point = "CENTER",
 				relativePoint = "CENTER",

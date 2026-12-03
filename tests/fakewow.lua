@@ -237,6 +237,7 @@ local ENUM_SEND = {
 -- options: character ("First Surname"), class, level, inGuild, savedVariables, repoDir,
 --          officerPermission (what the game's own check says), rankFlags (table or nil),
 --          channels ({ {id, name} }), restricted, noOfficerApi,
+--          noZoneApi (no C_PvP.GetZonePVPInfo),
 --          afterFile (function(path, ns) called after each addon file loads)
 function World:NewClient(options)
 	options = options or {}
@@ -252,6 +253,9 @@ function World:NewClient(options)
 		noOfficerApi = options.noOfficerApi,
 		channels = options.channels or { { 1, "General" }, { 5, "TIA Recruit" } },
 		restricted = options.restricted or false,
+		units = {},
+		sounds = {},
+		refusedChannels = {},
 		sentAddon = {},
 		sentChat = {},
 		chat = {},
@@ -313,7 +317,6 @@ function Client:_buildEnvironment(options)
 	env.date = os.date
 	env.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 	env.geterrorhandler = function() return function(err) client.errors = (client.errors or 0) + 1; client.lastError = err end end
-	env.issecretvalue = function() return false end
 	env.InCombatLockdown = function() return false end
 	env.GetBuildInfo = function() return "1.60.1", "71091", "Nov 20 2026", 16001 end
 	env.GetTime = function() return world.now end
@@ -329,12 +332,80 @@ function Client:_buildEnvironment(options)
 		end,
 	}
 	env.UnitClass = function() return client.class:sub(1, 1) .. client.class:sub(2):lower(), client.class end
-	env.UnitLevel = function() return client.level end
+	-- Other units (enemy players, nameplates, ...): client.units[token] = {
+	--   player, enemy, canAttack, friend, name, level, guid, targetsPlayer, exists (default true),
+	--   secret = { field = true } answers with a secret value, fail = { field = true } raises }
+	-- See tests/test_targetalert.lua. Without an entry a token does not exist.
+	local SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
+	FakeWoW.SECRET = SECRET
+	env.issecretvalue = function(value) return value == SECRET end
+	local function unitField(unit, field, fallback)
+		local entry = client.units[unit]
+		if entry and entry.fail and entry.fail[field] then
+			error("fake client: restricted unit data (" .. field .. ")", 0)
+		end
+		if entry and entry.secret and entry.secret[field] then
+			return SECRET
+		end
+		if entry == nil then
+			return fallback
+		end
+		return entry[field]
+	end
+	env.UnitExists = function(unit)
+		local entry = client.units[unit]
+		return entry ~= nil and entry.exists ~= false
+	end
+	env.UnitIsUnit = function(a, b)
+		local base = type(a) == "string" and a:match("^(.-)target$")
+		if base and b == "player" then
+			return unitField(base, "targetsPlayer", false)
+		end
+		return a == b
+	end
+	env.UnitIsPlayer = function(unit) return unitField(unit, "player", false) end
+	env.UnitIsEnemy = function(unit) return unitField(unit, "enemy", false) end
+	env.UnitCanAttack = function(_, unit)
+		local entry = client.units[unit]
+		if entry and entry.canAttack == nil and not (entry.secret and entry.secret.canAttack) then
+			return entry.enemy == true
+		end
+		return unitField(unit, "canAttack", false)
+	end
+	env.UnitIsFriend = function(_, unit) return unitField(unit, "friend", false) end
+	env.UnitName = function(unit) return unitField(unit, "name", nil) end
+	env.UnitGUID = function(unit) return unitField(unit, "guid", nil) end
+	env.UnitIsDeadOrGhost = function() return client.dead end
+	env.UnitIsPVPSanctuary = function() return client.sanctuary end
+	if not options.noZoneApi then
+		env.C_PvP = { GetZonePVPInfo = function() return client.zoneType end }
+	end
+	env.SOUNDKIT = { RAID_WARNING = 8959, READY_CHECK = 8960, ALARM_CLOCK_WARNING_3 = 12889 }
+	env.PlaySound = function(id, channel)
+		client.sounds[#client.sounds + 1] = { id = id, channel = channel }
+		if channel ~= nil and client.refusedChannels[channel] then
+			error("fake client: unknown sound channel " .. tostring(channel), 0)
+		end
+		return true, 1
+	end
+	env.UnitLevel = function(unit)
+		if unit ~= nil and unit ~= "player" then
+			return unitField(unit, "level", nil)
+		end
+		return client.level
+	end
 	env.UnitNameUnmodified = function()
 		local first, last = client.character:match("^(%S+)%s*(.*)$")
 		return first, last ~= "" and last or nil
 	end
-	env.NameUtil = { GetUnmodifiedUnitFullName = function() return client.character end }
+	env.NameUtil = {
+		GetUnmodifiedUnitFullName = function(unit)
+			if unit ~= nil and unit ~= "player" then
+				return unitField(unit, "name", nil)
+			end
+			return client.character
+		end,
+	}
 
 	env.IsInGuild = function() return client.inGuild end
 	env.GetGuildInfo = function()

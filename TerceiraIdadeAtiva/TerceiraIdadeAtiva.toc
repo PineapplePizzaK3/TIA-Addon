@@ -28,11 +28,13 @@ Services\Professions.lua
 Services\Members.lua
 Services\GuildSettings.lua
 Services\Recruitment.lua
+Services\TargetAlert.lua
 UI\Layout.lua
 UI\LayoutEngine.lua
 UI\Theme.lua
 UI\Components.lua
 UI\Forms.lua
+UI\TargetAlertFrame.lua
 UI\Navigation.lua
 UI\Header.lua
 Modules\Dashboard.lua
@@ -42,6 +44,7 @@ Modules\Events.lua
 Modules\Announcements.lua
 Modules\Recruitment.lua
 Modules\Administration.lua
+Modules\Settings.lua
 UI\RecruitPrompt.lua
 UI\MainWindow.lua
 Diagnostics.lua
