@@ -107,7 +107,7 @@ TIA-Addon/                       repository root
       Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
       TargetAlert.lua
     UI/
-      Theme.lua  Components.lua  Forms.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
+      Theme.lua  Components.lua  Forms.lua  Dropdown.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
       TargetAlertFrame.lua
     Modules/                     one tab each
       Dashboard.lua  Members.lua  Professions.lua  Events.lua
@@ -368,7 +368,7 @@ Paths are relative to the `TerceiraIdadeAtiva/` addon folder, except where the r
 | `Communication/Protocol.lua` | new | Serializer, chunking, reassembly |
 | `Communication/Sync.lua` | new | Gossip sync, queue, limits, status |
 | `Services/Announcements.lua`, `Events.lua`, `Professions.lua`, `Members.lua`, `GuildSettings.lua`, `Recruitment.lua` | new | Logic behind each tab |
-| `UI/Forms.lua` | new | Edit boxes, dropdown-like pickers, scrolling lists, confirm dialogs |
+| `UI/Forms.lua` | new | Edit boxes, scrolling lists, toggles, confirm dialogs (the pickers were cycle buttons here; they are dropdown buttons in `UI/Dropdown.lua` since section 13.5) |
 | `UI/Header.lua`, `UI/MainWindow.lua`, `UI/Navigation.lua` | changed | Live sync status, refresh on data changes, ticker |
 | `UI/RecruitPrompt.lua` | new | Small "message ready" window with Send |
 | `Modules/*.lua` (all seven) | changed | Real tab content |
@@ -479,7 +479,7 @@ The look and arrangement of the window come from one settings file, `TerceiraIda
 | Section | Settings |
 |---|---|
 | `window` | `width` (700 to 1600), `height` (500 to 1100), `showFooter` |
-| `colors` | All 15 theme colours (background, panels, borders, gold, text levels, tab states, row stripe and hover, warning), as `{ r, g, b, a }` from 0 to 1 |
+| `colors` | All 16 theme colours (background, panels, borders, gold, text levels, tab states, row stripe and hover, warning, dropdown list background), as `{ r, g, b, a }` from 0 to 1 |
 | `status` | The 7 status indicator colours (ok, warning, error, inactive, loading, locked, empty) |
 | `textColors` | The 4 colours used inside text colour codes (`gold`, `muted`, `text`, `warning`), as `"rrggbb"` |
 | `fonts` | Font object per role (`large`, `normal`, `body`, `small`): one of `GameFontNormalLarge`, `GameFontNormal`, `GameFontHighlight`, `GameFontHighlightSmall` |
@@ -487,6 +487,7 @@ The look and arrangement of the window come from one settings file, `TerceiraIda
 | `spacing` | Window padding, header height, logo size, gaps, tab height/gap/minimum width/padding, content margins, tab page inset, heading height, footer offsets |
 | `header` | `logoText` (up to 6 characters) |
 | `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 8 tabs |
+| `dropdown` | The dropdown list (section 13.5): `rowHeight` (16 to 40), `maxRows` (3 to 20), `minWidth` (60 to 400), `padding` (0 to 10), `strata` (`DIALOG`, `FULLSCREEN`, `FULLSCREEN_DIALOG` or `TOOLTIP`, always above the window) |
 | `alert` | The enemy target alert message (section 14.5): screen anchor and offset, size, strata, font, text/background/border colours, fades, message format |
 | `pages.<tab>` | `leftWidth`, `columnGap`, and a `blocks` list: order, `visible`, `column` (`"full"`, `"left"`, `"right"`), `gap` above, `height` (number, `"fill"` or `"auto"`), `width` (number or 0 for automatic) |
 
@@ -509,6 +510,70 @@ Placement rule: `"full"` blocks span the width. Consecutive left/right blocks fo
 ### 13.4 Offline checks
 
 `luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 109 tests (80 when this section was written), including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
+
+### 13.5 Dropdown buttons (`UI/Dropdown.lua`)
+
+Every control that used to move to the next option on each click is now a **dropdown button**: it shows the current choice with an arrow, a click opens a list under it, and a click on a row chooses it. The saved values, option keys, sorting and filter logic are unchanged (no migration); only the control changed. The old `Forms.CreateCycle` is gone; `Forms.CreateDropdown(parent, { width, prefix, values, onChange, ... })` has the same `SetValues(values, keep)`, `SetValue(value)` and `GetValue()` and adds `Open()`, `Close()` and `IsOpen()`.
+
+Behaviour:
+
+- One list frame is shared by all dropdowns, so only one list is open at a time. It is drawn above the window (strata from `dropdown.strata`) and opens upwards when there is no room below the button.
+- The row of the current choice has a gold mark and a highlighted background; the row under the mouse is highlighted. Lists longer than `dropdown.maxRows` (default 10) show a scroll thumb and scroll with the mouse wheel; the list opens scrolled to the current choice.
+- The list closes on: a click anywhere else (an invisible full-screen button under the list, so that click does not reach the window below), **Escape** (only the list closes, the window stays; other keys are passed through to the game), choosing a row, opening another dropdown, and when the dropdown stops being visible (tab switch, window closed; checked every frame while a list is open).
+- The list follows data changes: when the roster changes (a new rank appears) or a tab refreshes, an open list is rebuilt and the current choice is kept.
+- Choosing the option that is already selected does nothing (no callback), so the Settings sound does not replay.
+- No Blizzard `UIDropDownMenu` or `Menu` API is used; it is built from frames, textures and font strings. The arrow is drawn with five 1-pixel colour textures, so no texture file is needed.
+
+Controls converted (all went through the former cycle button):
+
+| Tab | Controls |
+|---|---|
+| Members | **Class**, **Rank**, **Sort**. (*Online only* is a two-state checkbox, not a multi-option control, and stays one.) |
+| Professions | **Show** (filter), **Profession** (my entry; the "Profession: " text before the name was dropped so long names fit) |
+| Events | **Role** (sign-up) |
+| Announcements | **Priority** (editor) |
+| Recruitment | **Channel**, **Every** (interval), **Max** (per hour), **Order**, **Lang** (template) |
+| Administration | **Officers** (rank limit) |
+| Settings | **Sound**, **Volume** (sound channel), **Same player again in** (cooldown; was "after"), **Message stays**, **Stay quiet in** |
+| Overview, Diagnostics, header | none (no multi-option controls there) |
+
+Small layout changes so the text still fits next to the arrow: Members *Class* 150 to 170 px, Announcements *Priority* 140 to 160 px, Recruitment *Every* 126 to 120 px and *Order* 126 to 138 px (same total), Settings cooldown label shortened.
+
+### 13.6 Dropdown: verified and unverified
+
+| Item | Status |
+|---|---|
+| Selection, callbacks, keeping the value when options change, open/close rules, scrolling, one list at a time, rank list following the roster, token validation | **Verified offline** (`tests/test_dropdown.lua`, `tests/test_layout.lua`, fake client) |
+| `Frame:SetFrameStrata/SetFrameLevel/SetAllPoints/EnableMouse`, `Texture:SetColorTexture`, `Button` scripts `OnClick/OnEnter/OnLeave` | Same standard calls the rest of the UI already uses; in-game confirmation comes with the checklist |
+| `Button:RegisterForClicks("AnyUp")` on the click-catcher, `Frame:EnableMouseWheel` + script `OnMouseWheel` (list scrolling) | **Unverified on Forever** (the mouse wheel was already unverified for lists, section 12.6) |
+| `Frame:EnableKeyboard`, `Frame:SetPropagateKeyboardInput`, script `OnKeyDown` (Escape closes only the list; other keys pass through) | **Unverified on Forever.** Only used when both methods exist; if they fail, Escape closes the window as before, and clicking outside still closes the list |
+| `Region:GetBottom()` (open upwards near the screen bottom) | **Unverified**; a non-number answer keeps the list below the button |
+| Text fit of the labels next to the arrow (long class, rank or channel names) | **Unverified**; a too long label is cut with "..." and the full text is in the list |
+
+### 13.7 In-game test checklist (dropdown buttons)
+
+Type `/console scriptErrors 1` first. Note any error text exactly.
+
+1. [ ] `/reload`, `/tia`: no Lua error. Every tab opens.
+2. [ ] **Members:** clique em **Class**: abre uma lista logo abaixo do botão, na frente da janela, com a classe atual marcada em dourado. Escolha uma classe: a lista fecha, o botão mostra "Class: <classe>" e a tabela filtra.
+3. [ ] **Members:** repita com **Rank** (as patentes da guilda aparecem) e **Sort** (Name, Level, Rank, Class, Online first). A ordem da tabela muda como antes. Escolha **All** em Class e Rank: o filtro some.
+4. [ ] Passe o mouse sobre as linhas da lista: a linha sob o mouse fica destacada. Clique de novo no botão com a lista aberta: ela fecha.
+5. [ ] Com uma lista aberta, clique em qualquer outro lugar (na tabela, num botão, fora da janela): a lista fecha e esse clique não aciona o que estava embaixo. Abra outra lista com a primeira aberta: só uma fica aberta.
+6. [ ] Com uma lista aberta, aperte **Esc**: só a lista fecha e a janela fica. Aperte **Esc** de novo: a janela fecha. Com a lista aberta, mova o personagem (W/A/S/D): ele anda normalmente. **Relate** se o Esc fechou a janela junto com a lista.
+7. [ ] Com uma lista aberta, troque de aba (ou feche a janela com o X): a lista fecha sozinha.
+8. [ ] **Rolagem:** se alguma lista tiver mais de 10 itens (muitas patentes ou canais), o mouse wheel rola e aparece uma barrinha à direita. Se nenhuma tiver, marque como não testável.
+9. [ ] **Professions:** **Show** filtra pela profissão; **Profession** (meu registro) troca o formulário para a profissão escolhida. Os nomes longos (Leatherworking, Blacksmithing) cabem no botão.
+10. [ ] **Events** (selecione um evento): **Role** escolhe Tank/Healer/DPS/Flex e **Sign up** usa o papel escolhido. **Announcements** (oficial): **Priority** salva Normal/Important/Urgent no anúncio.
+11. [ ] **Recruitment** (oficial): **Channel** lista os canais em que você está; **Every**, **Max**, **Order** e **Lang** abrem listas, e **Save settings** guarda os valores (confira depois de `/reload`).
+12. [ ] **Administration** (mestre da guilda): **Officers** lista as patentes; **Apply** aplica a escolhida.
+13. [ ] **Settings:** **Sound** (toca o som ao escolher outro, não toca ao escolher o mesmo), **Volume**, **Same player again in**, **Message stays**, **Stay quiet in**. Depois de `/reload` as escolhas continuam (mesmos valores de antes, sem migração). **Test alert** usa o som e o canal escolhidos.
+14. [ ] Os textos dos botões cabem ao lado da seta (nenhum texto cortado com "..." nem por cima da seta). **Relate** quais ficaram apertados.
+15. [ ] Perto da borda inferior da tela (arraste a janela para baixo), a lista abre para cima em vez de sair da tela.
+16. [ ] Nenhum botão muda de opção só por clicar; tudo que tinha várias opções agora abre uma lista.
+
+### 13.8 Offline checks (dropdown)
+
+`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua`: 127 tests pass. `tests/test_dropdown.lua` (16 tests): no cycle button left, open and close (second click, click outside, Escape and pass-through of other keys, one list at a time, closing when the dropdown stops being visible or the window hides, disabled dropdown), selection and callbacks (same value ignored, `SetValue` silent, failing callback reported), selected-row mark and hover colours, long lists (max rows, wheel scrolling, bounds, opening on the selection), short lists, option changes while open, `false` values (the *All* entries), opening upwards, the Members filters, and the Rank list following the roster. `tests/test_layout.lua` has two new tests for the dropdown tokens. The fake client is a test double (`tests/fakewow.lua`): it proves the addon logic, not the game's behaviour.
 
 ---
 

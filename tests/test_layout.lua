@@ -302,3 +302,40 @@ T.test("layout: a valid alert style is applied to the message frame", function()
 	T.eq(client.ns.TargetAlertFrame.GetText(), "Cuidado: Jogador Teste nv 60", "custom format")
 	T.noErrors(client)
 end)
+
+T.test("layout: dropdown tokens are validated and keep safe defaults", function()
+	local client = join("Officer Surname", function(settings)
+		settings.dropdown.rowHeight = 2
+		settings.dropdown.maxRows = 2.5
+		settings.dropdown.minWidth = "wide"
+		settings.dropdown.strata = "BACKGROUND"
+		settings.colors.dropdownList = { 2, 0, 0 }
+	end)
+	local dropdown = client.ns.Layout.settings.dropdown
+	T.eq(dropdown.rowHeight, 22, "row height default")
+	T.eq(dropdown.maxRows, 10, "whole numbers only")
+	T.eq(dropdown.minWidth, 120, "minimum width default")
+	T.eq(dropdown.padding, 3, "untouched value kept")
+	T.eq(dropdown.strata, "FULLSCREEN_DIALOG", "strata must be above the window")
+	T.eq(client.ns.Theme.colors.dropdownList[1], 0.07, "colour default")
+	T.eq(#client.ns.Layout.problems, 5, "every problem counted")
+	client:Slash("")
+	T.noErrors(client)
+end)
+
+T.test("layout: a valid dropdown style changes the list", function()
+	local client = join("Officer Surname", function(settings)
+		settings.dropdown.maxRows = 4
+		settings.dropdown.rowHeight = 30
+		settings.dropdown.strata = "TOOLTIP"
+	end)
+	T.eq(#client.ns.Layout.problems, 0, "valid settings")
+	local dropdown = client.ns.Forms.CreateDropdown(client.env.UIParent, {
+		values = { { value = 1, label = "a" }, { value = 2, label = "b" }, { value = 3, label = "c" }, { value = 4, label = "d" }, { value = 5, label = "e" }, { value = 6, label = "f" } },
+	})
+	dropdown:Click()
+	local popup = client.ns.Dropdown.GetPopup()
+	T.eq(popup:GetHeight(), 4 * 30 + 2 * 3, "four rows of 30 pixels")
+	T.ok(popup.Thumb:IsShown(), "six items need scrolling")
+	T.noErrors(client)
+end)

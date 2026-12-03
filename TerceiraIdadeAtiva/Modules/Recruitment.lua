@@ -219,23 +219,23 @@ end
 local function createSettings(page, parent)
 	local panel = Components.CreatePanel(parent, "Settings (shared with all officers)")
 
-	panel.Channel = Forms.CreateCycle(panel, {
+	panel.Channel = Forms.CreateDropdown(panel, {
 		width = 396,
 		prefix = "Channel: ",
 		values = channelValues(""),
 		tooltip = "Channel",
-		tooltipLines = "Channels you have joined, read from the game. Click to cycle.",
+		tooltipLines = "Channels you have joined, read from the game. Click to choose another.",
 		onChange = function(value)
 			panel.channelName = value
 		end,
 	})
 	panel.Channel:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -8)
 
-	panel.Interval = Forms.CreateCycle(panel, { width = 126, prefix = "Every ", values = intervalValues() })
+	panel.Interval = Forms.CreateDropdown(panel, { width = 120, prefix = "Every ", values = intervalValues() })
 	panel.Interval:SetPoint("TOPLEFT", panel.Channel, "BOTTOMLEFT", 0, -6)
-	panel.Max = Forms.CreateCycle(panel, { width = 126, prefix = "Max ", values = maxValues() })
+	panel.Max = Forms.CreateDropdown(panel, { width = 126, prefix = "Max ", values = maxValues() })
 	panel.Max:SetPoint("LEFT", panel.Interval, "RIGHT", 6, 0)
-	panel.Rotation = Forms.CreateCycle(panel, { width = 126, prefix = "Order: ", values = rotationValues() })
+	panel.Rotation = Forms.CreateDropdown(panel, { width = 138, prefix = "Order: ", values = rotationValues() })
 	panel.Rotation:SetPoint("LEFT", panel.Max, "RIGHT", 6, 0)
 
 	panel.AutoStart = Forms.CreateToggle(panel, "Start a session when an officer logs in", {
@@ -297,7 +297,7 @@ local function createTemplates(page, parent)
 	nameLabel:SetPoint("TOPLEFT", panel.List, "BOTTOMLEFT", 0, -4)
 	panel.Name = Forms.CreateEditBox(panel, { width = 190, maxLetters = Validation.LIMITS.name })
 	panel.Name:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -2)
-	panel.Language = Forms.CreateCycle(panel, { width = 90, prefix = "Lang: ", values = languageValues() })
+	panel.Language = Forms.CreateDropdown(panel, { width = 90, prefix = "Lang: ", values = languageValues() })
 	panel.Language:SetPoint("LEFT", panel.Name, "RIGHT", 8, 0)
 	panel.Enabled = Forms.CreateToggle(panel, "Enabled")
 	panel.Enabled:SetPoint("LEFT", panel.Language, "RIGHT", 10, 0)

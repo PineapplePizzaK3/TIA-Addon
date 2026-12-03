@@ -79,11 +79,11 @@ local function createAlert(page, parent)
 	})
 	panel.Sound:SetPoint("TOPLEFT", panel.Enabled, "BOTTOMLEFT", 0, -8)
 
-	panel.SoundKey = Forms.CreateCycle(panel, {
+	panel.SoundKey = Forms.CreateDropdown(panel, {
 		width = 190,
 		prefix = "Sound: ",
 		values = listValues(ns.TargetAlert.SOUNDS),
-		tooltipLines = "Click to change the sound. It plays once when you change it.",
+		tooltipLines = "It plays once when you choose another sound.",
 		onChange = function(value)
 			save(panel, "soundKey", value)
 			ns.TargetAlert.PlaySound()
@@ -91,7 +91,7 @@ local function createAlert(page, parent)
 	})
 	panel.SoundKey:SetPoint("TOPLEFT", panel.Sound, "BOTTOMLEFT", 0, -8)
 
-	panel.Channel = Forms.CreateCycle(panel, {
+	panel.Channel = Forms.CreateDropdown(panel, {
 		width = 190,
 		prefix = "Volume: ",
 		values = listValues(ns.TargetAlert.CHANNELS),
@@ -102,9 +102,9 @@ local function createAlert(page, parent)
 	})
 	panel.Channel:SetPoint("LEFT", panel.SoundKey, "RIGHT", 8, 0)
 
-	panel.Cooldown = Forms.CreateCycle(panel, {
+	panel.Cooldown = Forms.CreateDropdown(panel, {
 		width = 190,
-		prefix = "Same player again after: ",
+		prefix = "Same player again in: ",
 		values = secondsValues(COOLDOWN_CHOICES, ns.TargetAlert.Get().cooldownSeconds),
 		tooltipLines = "A player who keeps targeting you is announced once per this time. A different player is announced at once.",
 		onChange = function(value)
@@ -113,7 +113,7 @@ local function createAlert(page, parent)
 	})
 	panel.Cooldown:SetPoint("TOPLEFT", panel.SoundKey, "BOTTOMLEFT", 0, -8)
 
-	panel.Duration = Forms.CreateCycle(panel, {
+	panel.Duration = Forms.CreateDropdown(panel, {
 		width = 190,
 		prefix = "Message stays: ",
 		values = secondsValues(DURATION_CHOICES, ns.TargetAlert.Get().durationSeconds),
@@ -124,7 +124,7 @@ local function createAlert(page, parent)
 	})
 	panel.Duration:SetPoint("LEFT", panel.Cooldown, "RIGHT", 8, 0)
 
-	panel.Zone = Forms.CreateCycle(panel, {
+	panel.Zone = Forms.CreateDropdown(panel, {
 		width = 388,
 		prefix = "Stay quiet in: ",
 		values = listValues(ns.TargetAlert.ZONE_FILTERS),

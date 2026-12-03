@@ -34,6 +34,7 @@ UI\LayoutEngine.lua
 UI\Theme.lua
 UI\Components.lua
 UI\Forms.lua
+UI\Dropdown.lua
 UI\TargetAlertFrame.lua
 UI\Navigation.lua
 UI\Header.lua

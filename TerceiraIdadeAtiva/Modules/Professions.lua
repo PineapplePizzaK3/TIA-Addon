@@ -40,9 +40,9 @@ local function createMine(page, parent, anchor)
 	for _, name in ipairs(ns.Config.PROFESSIONS) do
 		values[#values + 1] = { value = name, label = name }
 	end
-	mine.Profession = Forms.CreateCycle(mine, {
+	mine.Profession = Forms.CreateDropdown(mine, {
 		width = 150,
-		prefix = "Profession: ",
+		prefix = "",
 		values = values,
 		onChange = function()
 			loadMine(page)
@@ -172,7 +172,7 @@ function Tab.Create(page)
 	for _, name in ipairs(ns.Config.PROFESSIONS) do
 		values[#values + 1] = { value = name, label = name }
 	end
-	page.ProfessionFilter = Forms.CreateCycle(page.Filters, {
+	page.ProfessionFilter = Forms.CreateDropdown(page.Filters, {
 		width = 170,
 		prefix = "Show: ",
 		values = values,

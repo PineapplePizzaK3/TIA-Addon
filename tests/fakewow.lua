@@ -24,7 +24,7 @@ AddLine SetFontObject SetAutoFocus SetTextInsets SetMultiLine SetMaxLetters SetC
 EnableMouseWheel SetAlpha SetFocus ClearFocus HighlightText SetCursorPosition SetNumeric SetVerticalScroll
 SetScrollChild SetTexture SetVertexColor SetHeightPixels SetFrameLevel SetEnabled SetWordWrap SetMaxLines
 SetNonSpaceWrap SetShown SetPropagateKeyboardInput SetHitRectInsets SetID SetParent SetTexCoord
-SetFont
+SetFont EnableKeyboard
 ]]
 
 local function split(list)
@@ -86,6 +86,7 @@ function Frame:SetPoint() self._points = self._points + 1 end
 function Frame:GetStringWidth() return 6 * #self._text end
 function Frame:GetStringHeight() return 12 end
 function Frame:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
+function Frame:GetBottom() return self._bottom end
 function Frame:GetWidth() return self._width or 100 end
 function Frame:GetHeight() return self._height or 20 end
 function Frame:SetWidth(w) self._width = w end

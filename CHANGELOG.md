@@ -1,5 +1,13 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (dropdown buttons)
+
+- Every control that cycled through options on each click is now a dropdown button with a list: Members (Class, Rank, Sort), Professions (Show, Profession), Events (Role), Announcements (Priority), Recruitment (Channel, Every, Max, Order, Lang), Administration (Officers) and Settings (Sound, Volume, cooldown, duration, quiet areas). Saved values and filter/sort logic are unchanged.
+- New `UI/Dropdown.lua`: themed list under the button with selected mark, hover highlight, scrolling for long lists, one list open at a time, closes on a click elsewhere, Escape (only the list), a choice, a tab change or window close. Built from plain frames (no Blizzard dropdown or menu API). `Forms.CreateCycle` is removed.
+- `UI/Layout.lua` has a new `dropdown` section (row height, max rows, minimum width, padding, strata) and a `colors.dropdownList` colour, validated by `UI/LayoutEngine.lua`.
+- A few button widths and labels changed to fit the arrow (Members Class, Announcements Priority, Recruitment Every/Order, Professions "Profession" label, Settings cooldown label).
+- Not yet tested in game; see README sections 13.5 to 13.7 for what is unverified (Escape handling, mouse wheel, text fit).
+
 ## Unreleased (enemy target alert)
 
 - New alert when a hostile player starts targeting you: a large fading message with the player's name and level (`ALERTA: Name (Nv 58) está te targetando!`, `Nv ??` when unknown) plus a warning sound. Per-player cooldown, one sound per second, quiet during loading screens, while dead and in sanctuaries. Secret values and API errors are guarded; nothing is sent to chat. Not yet tested in game; see README section 14 for what is unverified.

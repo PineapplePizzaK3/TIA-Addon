@@ -13,6 +13,8 @@ local FONT_OBJECTS = { "GameFontNormalLarge", "GameFontNormal", "GameFontHighlig
 local COLUMNS = { "full", "left", "right" }
 local ANCHORS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 local STRATA = { "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+-- The main window is HIGH, so a dropdown list must sit above it.
+local DROPDOWN_STRATA = { "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 -- Height used for a "fill" block that cannot reach the bottom (something is placed below it).
 local FILL_FALLBACK_HEIGHT = 120
 
@@ -47,6 +49,7 @@ Layout.DEFAULTS = {
 		rowStripe = rgba(1, 1, 1, 0.04),
 		rowHover = rgba(0.83, 0.69, 0.22, 0.14),
 		warning = rgba(1, 0.7, 0.28, 1),
+		dropdownList = rgba(0.07, 0.058, 0.045, 0.98),
 	},
 	status = {
 		ok = rgba(0.35, 0.8, 0.4, 1),
@@ -82,6 +85,7 @@ Layout.DEFAULTS = {
 		footerY = 18,
 	},
 	header = { logoText = "TIA" },
+	dropdown = { rowHeight = 22, maxRows = 10, minWidth = 120, padding = 3, strata = "FULLSCREEN_DIALOG" },
 	alert = {
 		anchor = "CENTER",
 		x = 0,
@@ -177,6 +181,12 @@ local ALERT_LIMITS = {
 	fontSize = { 6, 72 },
 	fadeIn = { 0, 5 },
 	fadeOut = { 0, 5 },
+}
+local DROPDOWN_LIMITS = {
+	rowHeight = { 16, 40 },
+	maxRows = { 3, 20 },
+	minWidth = { 60, 400 },
+	padding = { 0, 10 },
 }
 local WINDOW_LIMITS = { width = { 700, 1600 }, height = { 500, 1100 } }
 
@@ -428,6 +438,19 @@ local function mergeAlert(defaults, given)
 	return out
 end
 
+local function mergeDropdown(defaults, given)
+	local out = {}
+	for key, limits in pairs(DROPDOWN_LIMITS) do
+		out[key] = number(given[key], limits, "dropdown." .. key, defaults[key])
+		if type(out[key]) == "number" and out[key] % 1 ~= 0 then
+			problem("dropdown." .. key)
+			out[key] = defaults[key]
+		end
+	end
+	out.strata = choice(DROPDOWN_STRATA, given.strata, "dropdown.strata", defaults.strata)
+	return out
+end
+
 -- Builds the effective settings from a settings table (normally ns.LayoutSettings).
 -- Returns the settings and the list of invalid paths.
 function Layout.Resolve(settings)
@@ -480,6 +503,8 @@ function Layout.Resolve(settings)
 
 	local header = section(settings, "header")
 	out.header = { logoText = text(header.logoText, "header.logoText", defaults.header.logoText, 6) }
+
+	out.dropdown = mergeDropdown(defaults.dropdown, section(settings, "dropdown"))
 
 	out.alert = mergeAlert(defaults.alert, section(settings, "alert"))
 
