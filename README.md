@@ -1,10 +1,12 @@
-# Terceira Idade Ativa — Guild Hub (Phase 1)
+# Terceira Idade Ativa — Guild Hub (Phase 2)
 
 In-game guild hub for **Terceira Idade Ativa** on **World of Warcraft: Forever** (US). Folder and addon name: `TerceiraIdadeAtiva`. Slash command: `/tia`.
 
-**Phase 1 status:** foundation only — TOC, core and event handling, SavedVariables with schema version and migrations, `/tia`, diagnostics, and an empty themed main window with tab placeholders. None of the tabs do anything yet.
+**Phase 1** (foundation: TOC, core, SavedVariables, `/tia`, diagnostics, basic window) was tested in the game and works.
 
-**Not tested in the game.** The code passed offline checks only (listed below). Please run the [test checklist](#phase-1-test-checklist) and report back before Phase 2 starts.
+**Phase 2 status:** full main interface — header, seven navigable tabs, a dark and gold theme, reusable components, and a placeholder page for every module with honest empty states. Officer-only areas are shown to officers and locked for members. There is still **no guild data storage, roster directory, sync or recruitment sending**; see [section 11](#11-phase-2-main-interface).
+
+**Phase 2 is not tested in the game** (the code passed offline checks only). Please run the [Phase 2 checklist](#113-phase-2-in-game-test-checklist) and report back before Phase 3 starts.
 
 **Source and releases:** <https://github.com/PineapplePizzaK3/TIA-Addon>. CurseForge packages the addon automatically from this repository: commits to `main` become alpha files, and a version tag (the first release is `v0.1.0`) becomes a release file for WoW Forever (game version 1.60.1). Guild members install and update it through the CurseForge app. Release notes are in `CHANGELOG.md` in the repository.
 
@@ -92,6 +94,8 @@ TerceiraIdadeAtiva/
   TerceiraIdadeAtiva.toc
   Config.lua                 constants, tab list, limits
   Core.lua                   namespace, chat output, debug, error reporting, event dispatch
+  GuildInfo.lua              read-only guild snapshot from the game API (Phase 2)
+  Permissions.lua            officer / member / unknown state for UI access (Phase 2)
   Commands.lua               /tia
   Diagnostics.lua            /tia diag, /tia ping (kept as a support tool)
   Database/
@@ -102,7 +106,7 @@ TerceiraIdadeAtiva/
     Dashboard.lua  Members.lua  Professions.lua  Events.lua
     Announcements.lua  Recruitment.lua  Administration.lua
   UI/
-    Theme.lua  MainWindow.lua  Navigation.lua (Phase 2)  Components.lua (Phase 2)
+    Theme.lua  Components.lua  Navigation.lua  Header.lua  MainWindow.lua   (all Phase 2)
   README.md
 ```
 
@@ -169,7 +173,7 @@ Saved data is written to `C:\Program Files (x86)\World of Warcraft\_forever_\WTF
 | `/tia version` | Addon version, data schema, client interface |
 | `/tia help` | List commands |
 
-## 9. Phase 1 test checklist
+## 9. Phase 1 test checklist (done, passed)
 
 Before you start, type `/console scriptErrors 1` so that Lua errors are shown on screen. Note any error text exactly.
 
@@ -199,3 +203,82 @@ Before you start, type `/console scriptErrors 1` so that Lua errors are shown on
   - SavedVariables recovery: a non-table DB is reset, wrong-typed values are repaired, deleted templates are not re-seeded, and a newer schema is left untouched.
 - The harness also flags the global `TerceiraIdadeAtiva_OnCompartmentClick`. That global is intentional: the TOC's `AddonCompartmentFunc` directive needs it, and the harness simply does not know about that directive.
 - **Not verified:** visual layout, real API return values, taint, and anything else that needs the real client.
+
+---
+
+## 11. Phase 2: main interface
+
+### 11.1 What changed
+
+- **Header:** guild logo placeholder ("TIA" square), title, `<Guild name>` with member and online counts, current character in class colour with your guild rank, level and class. On the right: a **sync status placeholder** ("Sync: not available yet") and an **access badge** (Officer view / Member view / Permissions unverified / Not in a guild).
+- **Seven tabs** in one consistent bar: Overview, Members, Professions, Events, Announcements, Recruitment, Administration. Tabs are built the first time you open them. Recruitment and Administration are officer-only; members still see the tab (dimmed, with a tooltip) and a "Officers only" message inside.
+- **Theme and components:** dark panels, restrained gold accents, class colours. `UI/Components.lua` provides buttons (with a disabled state that explains why in its tooltip), tab buttons, panels, module headings, stat cards, status indicators, table/list rows, empty/loading/error/locked states, a shared tooltip helper, and an officer gate (officer view vs. locked view).
+- **Error isolation:** if a tab fails to build or refresh, that tab shows an error state and one chat line; the other tabs and the window keep working.
+- **Placeholders (all honest, no fake data):**
+  - **Overview:** guild name, member count, online count and your rank, all read from the game (`GetGuildInfo`, `GetNumGuildMembers`, as in Phase 1). "Latest announcements" and "Upcoming events" show empty states. Quick-link buttons switch tabs.
+  - **Members:** empty roster table with the planned columns, disabled filter buttons, data-source note.
+  - **Professions:** the nine professions listed with "No records yet".
+  - **Events / Announcements:** empty states. Officers see a disabled Create / New button; members see a read-only note.
+  - **Recruitment:** officers see the disabled session and configuration layout and an explanation that automatic sending is expected to be blocked (from documentation, section 6.1). Members see a locked message. **Nothing is sent.**
+  - **Administration:** officers see their access source, a sync placeholder with a disabled "Sync now", a list of planned modules, and two working tools (**Run diagnostics** = `/tia diag`, **Test guild messages** = `/tia ping`). Members see a locked message.
+- **Slash commands unchanged:** `/tia`, `show`, `hide`, `debug`, `diag`, `ping`, `resetpos`, `version`, `help`.
+- **Not changed:** SavedVariables layout and schema (still version 1). The window position is the only UI state saved; the selected tab is not.
+
+### 11.2 Files
+
+| File | Status | Purpose |
+|---|---|---|
+| `TerceiraIdadeAtiva.toc` | changed | New file list |
+| `Config.lua` | changed | Tab descriptions and `officerOnly` flags, profession list |
+| `GuildInfo.lua` | new | Read-only guild snapshot (name, rank, member and online counts) |
+| `Permissions.lua` | new | Officer / member / unknown / no-guild state from the game's permission APIs |
+| `UI/Theme.lua` | changed | Colours, status colours, backdrops, class-colour helpers |
+| `UI/Components.lua` | new | Reusable widgets |
+| `UI/Navigation.lua` | new | Tab bar, lazy pages, per-tab error isolation, module registry |
+| `UI/Header.lua` | new | Window header |
+| `UI/MainWindow.lua` | changed | Window frame, position, refresh on guild events |
+| `Modules/Dashboard.lua` | new | Overview tab |
+| `Modules/Members.lua`, `Professions.lua`, `Events.lua`, `Announcements.lua`, `Recruitment.lua`, `Administration.lua` | new | Placeholder tabs |
+| `.luacheckrc`, `.pkgmeta`, `CHANGELOG.md`, `README.md` | new / changed | Lint config (excluded from the package), docs |
+
+### 11.3 Phase 2 in-game test checklist
+
+Before you start, type `/console scriptErrors 1`. Note any error text exactly. If you can, test once as an officer or guild master and once as a normal member (or ask a member to test).
+
+1. [ ] Login: no Lua error, no TIA chat spam. `/tia version` still works.
+2. [ ] `/tia` opens the window. Header shows the logo square, title, `<Terceira Idade Ativa>` with member and online counts, your name in **class colour** followed by your **rank**, and level and class.
+3. [ ] Header top right shows "Sync: not available yet" (grey) and an access badge: **Officer view** (green) if you are an officer, otherwise **Member view**. Hover both for tooltips.
+4. [ ] The seven tabs are visible in a row and none is cut off. Hover shows a tooltip; the selected tab is highlighted in gold. Click through all seven: no errors, each shows its own page.
+5. [ ] **Overview:** four cards show the guild name, members, online now and your rank. They show "Loading..." briefly, then numbers. Announcements and events panels show empty states. Each quick-link button opens the right tab.
+6. [ ] **Members:** empty table with Name / Class / Level / Rank / Status headings, an empty-state message, and four greyed-out filter buttons. Hover one: the tooltip says it arrives in Phase 3.
+7. [ ] **Professions:** nine professions listed with "No records yet". Hover a row for a tooltip.
+8. [ ] **Events** and **Announcements:** empty states. Officer: a greyed "Create event" / "New announcement" button (tooltip explains Phase 5). Member: no button, a read-only note instead.
+9. [ ] **Recruitment** and **Administration** as an **officer**: full placeholder layout, buttons greyed out (except in Administration: **Run diagnostics** prints the `/tia diag` lines, **Test guild messages** sends one ping and prints the echo). No chat message is ever sent to a public channel.
+10. [ ] **Recruitment** and **Administration** as a **member**: the tab text is dimmed, the page says "Officers only" and shows no controls.
+11. [ ] Administration (officer): "Your access" shows which check passed (for example `C_GuildInfo.IsGuildOfficer`). **Please report this line and whether it matches your real guild permissions.**
+12. [ ] Text fits: nothing overlaps, runs off a panel, or is clipped in any tab. Please screenshot anything that looks wrong.
+13. [ ] Drag the window, `/reload`, `/tia`: position is kept. Escape and the X close it. `/tia resetpos` centres it.
+14. [ ] `/tia diag` and `/tia ping` still print the same lines as in Phase 1.
+15. [ ] Optional: leave the window open while guild members log in or out: counts update without errors or flicker.
+16. [ ] Optional: a character without a guild: the header says "Not in a guild", Overview shows dashes, Recruitment and Administration show "Not in a guild".
+17. [ ] Optional: open and close the window in combat: no error and no "action blocked".
+
+### 11.4 Phase 2 compatibility notes
+
+Everything in Phase 2 uses APIs from the section 3 table (`CreateFrame` with `BackdropTemplate`, fonts, `GameTooltip:SetOwner/SetText/Show`, `IsInGuild`, `GetGuildInfo`, `GetNumGuildMembers`, `C_GuildInfo.GuildRoster`, `C_GuildInfo.IsGuildOfficer`, `IsGuildLeader`, `C_GuildInfo.CanEditOfficerNote`, `C_Timer.After`, `UnitClass`, `RAID_CLASS_COLORS`), which Phase 1 already exercised in game, with these additions:
+
+| New in Phase 2 | Status |
+|---|---|
+| `GameTooltip:AddLine(text, r, g, b, wrap)` | Standard tooltip method of the modern engine; **unverified on Forever** (tooltips with only a title use the Phase 1 call). If it errors, the tooltip code is isolated in `Components.ShowTooltip`. |
+| Regions anchored to a `Texture` (`SetPoint(..., texture, ...)`), `FontString:SetWidth`, `Texture:SetSize`, `Frame:Show/Hide` | Standard widget methods; **unverified on Forever**, same as other frame calls. |
+| Permission result handling | The officer test (`IsGuildLeader` or `IsGuildOfficer` or `CanEditOfficerNote`) is the Phase 1 plan. Which rank permission `IsGuildOfficer()` reflects on Forever is **still unverified** (checklist item 11 collects it). If no check returns a boolean, the UI falls back to the member view and says so. |
+| Layout | Sizes are fixed for a 900x600 window. Text fit under the real fonts is **unverified** until you test (item 12). The window is not resizable and tables have no scrolling yet. |
+
+Permissions here control **what this client shows**. They are not authorization: incoming messages (Phase 4) will be validated on their own and a sender's officer claim will never be trusted.
+
+### 11.5 Offline checks run for Phase 2
+
+- `luac5.1 -p` on every Lua file: syntax OK under Lua 5.1.
+- `luacheck` with `.luacheckrc` (Lua 5.1 standard plus a read-only list of the game globals listed above): 0 warnings, 0 errors. Any other global would be reported.
+- A throw-away smoke harness (Lua 5.1, fake client whose widgets only accept the methods Phase 2 uses and error on any other): loads the TOC file list in order, runs login, opens the window, visits all seven tabs, fires guild roster events, and runs every `/tia` command, in four scenarios (officer, member, unknown permissions, no guild). No errors. Officer-only pages showed the officer view only for officers and the locked view otherwise.
+- **Not verified:** everything that needs the real client: actual layout and text fit, real API return values, tooltips, and class colours.
