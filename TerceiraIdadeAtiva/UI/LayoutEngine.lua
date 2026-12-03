@@ -11,6 +11,8 @@ ns.Layout = Layout
 
 local FONT_OBJECTS = { "GameFontNormalLarge", "GameFontNormal", "GameFontHighlight", "GameFontHighlightSmall" }
 local COLUMNS = { "full", "left", "right" }
+local ANCHORS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
+local STRATA = { "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 -- Height used for a "fill" block that cannot reach the bottom (something is placed below it).
 local FILL_FALLBACK_HEIGHT = 120
 
@@ -70,8 +72,8 @@ Layout.DEFAULTS = {
 		headerGap = 8,
 		tabHeight = 26,
 		tabGap = 4,
-		tabMinWidth = 90,
-		tabPadding = 24,
+		tabMinWidth = 76,
+		tabPadding = 20,
 		contentGap = 8,
 		contentBottom = 44,
 		pageInset = 14,
@@ -80,6 +82,23 @@ Layout.DEFAULTS = {
 		footerY = 18,
 	},
 	header = { logoText = "TIA" },
+	alert = {
+		anchor = "CENTER",
+		x = 0,
+		y = 200,
+		width = 760,
+		height = 70,
+		strata = "FULLSCREEN_DIALOG",
+		font = "GameFontNormalLarge",
+		fontSize = 30,
+		textColor = rgba(1, 0.3, 0.25, 1),
+		showBackground = true,
+		background = rgba(0.12, 0.02, 0.02, 0.85),
+		border = rgba(0.9, 0.3, 0.28, 1),
+		fadeIn = 0.15,
+		fadeOut = 0.8,
+		format = "ALERTA: {name} (Nv {level}) est\195\161 te targetando!",
+	},
 	tabs = {
 		{ key = "overview", label = "Overview", visible = true },
 		{ key = "members", label = "Members", visible = true },
@@ -88,6 +107,7 @@ Layout.DEFAULTS = {
 		{ key = "announcements", label = "Announcements", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
+		{ key = "settings", label = "Settings", visible = true },
 	},
 	pages = {
 		overview = panels(417, {
@@ -126,6 +146,9 @@ Layout.DEFAULTS = {
 			block("peers", "right", 0, 168),
 			block("tools", "right", 8, "fill"),
 		}),
+		settings = panels(417, {
+			block("alert", "left", 0, "fill"),
+		}),
 	},
 }
 
@@ -145,6 +168,15 @@ local SPACING_LIMITS = {
 	headingHeight = { 30, 90 },
 	footerX = { 0, 80 },
 	footerY = { 0, 80 },
+}
+local ALERT_LIMITS = {
+	x = { -2000, 2000 },
+	y = { -1200, 1200 },
+	width = { 100, 1600 },
+	height = { 20, 300 },
+	fontSize = { 6, 72 },
+	fadeIn = { 0, 5 },
+	fadeOut = { 0, 5 },
 }
 local WINDOW_LIMITS = { width = { 700, 1600 }, height = { 500, 1100 } }
 
@@ -360,6 +392,42 @@ local function mergePage(key, defaults, given)
 	return page
 end
 
+local function choice(list, value, path, fallback)
+	if value == nil then
+		return fallback
+	end
+	if not oneOf(list, value) then
+		problem(path)
+		return fallback
+	end
+	return value
+end
+
+local function mergeAlert(defaults, given)
+	local out = {}
+	out.anchor = choice(ANCHORS, given.anchor, "alert.anchor", defaults.anchor)
+	out.strata = choice(STRATA, given.strata, "alert.strata", defaults.strata)
+	out.font = choice(FONT_OBJECTS, given.font, "alert.font", defaults.font)
+	for _, key in ipairs({ "x", "y", "width", "height", "fadeIn", "fadeOut" }) do
+		out[key] = number(given[key], ALERT_LIMITS[key], "alert." .. key, defaults[key])
+	end
+	if given.fontSize == 0 then
+		out.fontSize = 0
+	else
+		out.fontSize = number(given.fontSize, ALERT_LIMITS.fontSize, "alert.fontSize", defaults.fontSize)
+	end
+	out.textColor = color(given.textColor, "alert.textColor", defaults.textColor)
+	out.background = color(given.background, "alert.background", defaults.background)
+	out.border = color(given.border, "alert.border", defaults.border)
+	out.showBackground = boolean(given.showBackground, "alert.showBackground", defaults.showBackground)
+	out.format = text(given.format, "alert.format", defaults.format, 120)
+	if not out.format:match("%S") then
+		problem("alert.format")
+		out.format = defaults.format
+	end
+	return out
+end
+
 -- Builds the effective settings from a settings table (normally ns.LayoutSettings).
 -- Returns the settings and the list of invalid paths.
 function Layout.Resolve(settings)
@@ -412,6 +480,8 @@ function Layout.Resolve(settings)
 
 	local header = section(settings, "header")
 	out.header = { logoText = text(header.logoText, "header.logoText", defaults.header.logoText, 6) }
+
+	out.alert = mergeAlert(defaults.alert, section(settings, "alert"))
 
 	out.tabs = mergeTabs(settings.tabs)
 

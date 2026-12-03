@@ -19,6 +19,16 @@ ns.Config = {
 
 	MAIN_WINDOW_NAME = "TerceiraIdadeAtivaMainWindow",
 
+	-- Enemy target alert (Services/TargetAlert.lua). Limits apply to the saved settings.
+	ALERT = {
+		COOLDOWN_LIMITS = { 1, 60 },
+		DURATION_LIMITS = { 1, 15 },
+		POLL_SECONDS = 0.5,
+		-- At most one alert sound per second, however many enemies start targeting you.
+		SOUND_GAP_SECONDS = 1,
+		FRAME_NAME = "TerceiraIdadeAtivaAlertFrame",
+	},
+
 	-- Every tab the addon has. Order, labels and visibility on screen come from UI/Layout.lua.
 	-- `officerOnly` tabs show a locked message to members; it controls UI access only.
 	TABS = {
@@ -65,6 +75,12 @@ ns.Config = {
 			phase = 7,
 			officerOnly = true,
 			description = "Control centre for officers.",
+		},
+		{
+			key = "settings",
+			label = "Settings",
+			phase = 8,
+			description = "Personal settings for this computer, such as the enemy target alert.",
 		},
 	},
 

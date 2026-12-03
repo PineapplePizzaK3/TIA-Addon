@@ -69,8 +69,8 @@ ns.LayoutSettings = {
 		headerGap = 8,
 		tabHeight = 26,
 		tabGap = 4,
-		tabMinWidth = 90,
-		tabPadding = 24,
+		tabMinWidth = 76,
+		tabPadding = 20,
 		contentGap = 8,
 		contentBottom = 44,
 		pageInset = 14,
@@ -81,6 +81,30 @@ ns.LayoutSettings = {
 	header = {
 		logoText = "TIA",
 	},
+	-- Enemy target alert message (Services/TargetAlert.lua, UI/TargetAlertFrame.lua).
+	-- anchor: screen point of UIParent the message is attached to (TOPLEFT, TOP, TOPRIGHT, LEFT,
+	-- CENTER, RIGHT, BOTTOMLEFT, BOTTOM, BOTTOMRIGHT); x and y move it from there. strata: TOOLTIP,
+	-- FULLSCREEN_DIALOG, FULLSCREEN, DIALOG, HIGH or MEDIUM. font: one of the font objects above;
+	-- fontSize 0 keeps the font's own size. format: the text, {name} and {level} are replaced
+	-- (level shows ?? when the game does not tell). fadeIn / fadeOut are in seconds; how long the
+	-- message stays is a setting in the Settings tab.
+	alert = {
+		anchor = "CENTER",
+		x = 0,
+		y = 200,
+		width = 760,
+		height = 70,
+		strata = "FULLSCREEN_DIALOG",
+		font = "GameFontNormalLarge",
+		fontSize = 30,
+		textColor = { 1, 0.3, 0.25, 1 },
+		showBackground = true,
+		background = { 0.12, 0.02, 0.02, 0.85 },
+		border = { 0.9, 0.3, 0.28, 1 },
+		fadeIn = 0.15,
+		fadeOut = 0.8,
+		format = "ALERTA: {name} (Nv {level}) est\195\161 te targetando!",
+	},
 	tabs = {
 		{ key = "overview", label = "Overview", visible = true },
 		{ key = "members", label = "Members", visible = true },
@@ -89,6 +113,7 @@ ns.LayoutSettings = {
 		{ key = "announcements", label = "Announcements", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
+		{ key = "settings", label = "Settings", visible = true },
 	},
 	pages = {
 		overview = {
@@ -153,6 +178,13 @@ ns.LayoutSettings = {
 				{ key = "officerRank", visible = true, column = "left", gap = 8, height = "fill", width = 0 },
 				{ key = "peers", visible = true, column = "right", gap = 0, height = 168, width = 0 },
 				{ key = "tools", visible = true, column = "right", gap = 8, height = "fill", width = 0 },
+			},
+		},
+		settings = {
+			leftWidth = 417,
+			columnGap = 8,
+			blocks = {
+				{ key = "alert", visible = true, column = "left", gap = 0, height = "fill", width = 0 },
 			},
 		},
 	},

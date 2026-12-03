@@ -1,5 +1,12 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (enemy target alert)
+
+- New alert when a hostile player starts targeting you: a large fading message with the player's name and level (`ALERTA: Name (Nv 58) está te targetando!`, `Nv ??` when unknown) plus a warning sound. Per-player cooldown, one sound per second, quiet during loading screens, while dead and in sanctuaries. Secret values and API errors are guarded; nothing is sent to chat. Not yet tested in game; see README section 14 for what is unverified.
+- New **Settings** tab (on/off, sound, sound and volume channel, cooldown, duration, quiet areas, test button) and `/tia alert [test|on|off]`. Settings live in `settings.alert` (no schema change).
+- `UI/Layout.lua` has a new `alert` section (position, size, colours, fades, text) and a `settings` page, validated by `UI/LayoutEngine.lua`. Tab buttons got a smaller minimum width and the Overview quick links are narrower so eight tabs fit.
+- `/tia diag` prints the alert status and the area-type APIs.
+
 ## Unreleased (configurable UI layout)
 
 - New `UI/Layout.lua` settings file: theme colours, text colours, fonts and sizes, spacing, window size, tab order/labels/visibility and the blocks of each tab. `UI/LayoutEngine.lua` validates it over built-in defaults and arranges the blocks. The shipped file keeps the layout unchanged.

@@ -8,6 +8,7 @@ local HELP = {
 	"/tia ping - test guild addon messages (sends one message)",
 	"/tia sync - ask online members to compare guild data now",
 	"/tia resetpos - move the window back to the centre",
+	"/tia alert [test|on|off] - enemy target alert: show a sample, switch on or off, or show its status",
 	"/tia version - show addon and data versions",
 }
 
@@ -38,6 +39,26 @@ commands.debug = function(arg)
 	end
 	ns.db.settings.debug = value
 	ns.Print("Debug messages %s.", value and "|cff55ff55on|r" or "|cffff5555off|r")
+end
+
+commands.alert = function(arg)
+	if arg == "test" then
+		local _, played = ns.TargetAlert.Test()
+		ns.Print("Sample enemy target alert shown%s.", played and "" or " (no sound played)")
+	elseif arg == "on" or arg == "off" then
+		local ok, reason = ns.TargetAlert.Set("enabled", arg == "on")
+		if ok then
+			ns.Print("Enemy target alert %s.", arg == "on" and "|cff55ff55on|r" or "|cffff5555off|r")
+			ns.Navigation.Refresh()
+		else
+			ns.Warn("%s", tostring(reason))
+		end
+	elseif arg == "" then
+		ns.Print("%s", ns.TargetAlert.StatusLine())
+		ns.Print("Use /tia alert test, /tia alert on or /tia alert off.")
+	else
+		ns.Warn("Unknown option \"%s\". Use /tia alert test, on or off.", arg)
+	end
 end
 
 commands.diag = function()

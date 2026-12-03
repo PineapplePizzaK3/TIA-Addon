@@ -64,7 +64,7 @@ function Dashboard.Create(page)
 		if info.key ~= "overview" then
 			local key = info.key
 			local button = Components.CreateButton(links, info.label, {
-				width = 114,
+				width = 104,
 				tooltip = info.label,
 				tooltipLines = info.description,
 				onClick = function()

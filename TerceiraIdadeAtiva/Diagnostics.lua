@@ -86,6 +86,9 @@ function Diagnostics.Run()
 		{ "Outgoing addon msgs restricted", probe("C_ChatInfo.AreOutgoingAddonChatMessagesRestricted") },
 		{ "In chat messaging lockdown", probe("C_ChatInfo.InChatMessagingLockdown") },
 		{ "Chat restriction active", chatRestriction },
+		{ "Target alert", ns.TargetAlert.StatusLine() },
+		{ "C_PvP.GetZonePVPInfo", probe("C_PvP.GetZonePVPInfo") },
+		{ "UnitIsPVPSanctuary", probe("UnitIsPVPSanctuary", "player") },
 		{ "In combat", tostring(InCombatLockdown() and true or false) },
 		{ "Channels", channelSummary() },
 	}

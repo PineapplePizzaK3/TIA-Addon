@@ -105,11 +105,13 @@ TIA-Addon/                       repository root
       Protocol.lua  Sync.lua
     Services/                    data logic without any UI
       Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
+      TargetAlert.lua
     UI/
       Theme.lua  Components.lua  Forms.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
+      TargetAlertFrame.lua
     Modules/                     one tab each
       Dashboard.lua  Members.lua  Professions.lua  Events.lua
-      Announcements.lua  Recruitment.lua  Administration.lua
+      Announcements.lua  Recruitment.lua  Administration.lua  Settings.lua
 ```
 
 All addon files now sit in the single `TerceiraIdadeAtiva/` folder. The TOC file lists paths relative to that folder, and the release workflow reads the TOC from there.
@@ -175,6 +177,7 @@ Saved data is written to `C:\Program Files (x86)\World of Warcraft\_forever_\WTF
 | `/tia ping` | Send one test addon message to GUILD and wait for the echo (10 s cooldown) |
 | `/tia sync` | Ask online members to compare guild data with you now (30 s cooldown) |
 | `/tia resetpos` | Move the window back to the centre |
+| `/tia alert [test\|on\|off]` | Enemy target alert: show a sample, switch on or off (saved), or print its status (section 14) |
 | `/tia version` | Addon version, data schema, client interface |
 | `/tia help` | List commands |
 
@@ -483,10 +486,11 @@ The look and arrangement of the window come from one settings file, `TerceiraIda
 | `fontSizes` | Optional point size per role (6 to 32); 0 keeps the font's own size |
 | `spacing` | Window padding, header height, logo size, gaps, tab height/gap/minimum width/padding, content margins, tab page inset, heading height, footer offsets |
 | `header` | `logoText` (up to 6 characters) |
-| `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 7 tabs |
+| `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 8 tabs |
+| `alert` | The enemy target alert message (section 14.5): screen anchor and offset, size, strata, font, text/background/border colours, fades, message format |
 | `pages.<tab>` | `leftWidth`, `columnGap`, and a `blocks` list: order, `visible`, `column` (`"full"`, `"left"`, `"right"`), `gap` above, `height` (number, `"fill"` or `"auto"`), `width` (number or 0 for automatic) |
 
-Blocks per tab: Overview `stats`, `announcements`, `events`, `links`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
+Blocks per tab: Overview `stats`, `announcements`, `events`, `links`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`; Settings `alert`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
 
 Placement rule: `"full"` blocks span the width. Consecutive left/right blocks form a band; each column stacks downwards from the top of the band, and a column that is alone in its band takes the whole width. `"fill"` reaches the bottom only for the last block of a column in the last band; anywhere else it falls back to 120 pixels.
 
@@ -504,4 +508,102 @@ Placement rule: `"full"` blocks span the width. Consecutive left/right blocks fo
 
 ### 13.4 Offline checks
 
-`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 80 tests, including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
+`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 109 tests (80 when this section was written), including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
+
+---
+
+## 14. Enemy target alert
+
+When a **hostile player** starts targeting you, the addon shows a large message in the middle of the screen and plays a warning sound, for example `ALERTA: Gnarlak (Nv 58) está te targetando!`. It is local to your computer: nothing is sent to chat, to guild members or to any service.
+
+Files: `Services/TargetAlert.lua` (detection, settings, sound), `UI/TargetAlertFrame.lua` (the message), `Modules/Settings.lua` (the new **Settings** tab), the `alert` section of `UI/Layout.lua` (look and position) and `/tia alert` in `Commands.lua`.
+
+### 14.1 How it decides
+
+1. **Which units are looked at.** Events `UNIT_TARGET`, `NAME_PLATE_UNIT_ADDED` and `NAME_PLATE_UNIT_REMOVED` name the unit. Only the tokens `target`, `focus`, `mouseover` and `nameplate1..N` are accepted; anything else (party, raid, arena, boss tokens) is ignored. A light check every 0.5 s also covers the known nameplates, `target` and `focus`, in case the game does not send `UNIT_TARGET` for them (unverified, see 14.4).
+2. **Is it targeting you.** `UnitIsUnit(unit .. "target", "player")`.
+3. **Is it a player.** `UnitIsPlayer(unit)`. NPCs, pets and guards never alert.
+4. **Is it an enemy.** `UnitIsEnemy(unit, "player")`, or `UnitCanAttack("player", unit)` when that is not `UnitIsFriend`.
+5. **Name and level.** Name from `NameUtil.GetUnmodifiedUnitFullName(unit)` (the surname format of Forever), else `UnitName(unit)`; level from `UnitLevel(unit)`. A level that is not a plain number above 0 (skull `-1`, `nil`, a secret value) is shown as `??`; a name that cannot be read is shown as `Jogador desconhecido`. Names are cleaned of `|` escape codes and limited to 40 characters.
+6. **Every game answer is guarded.** Each call is wrapped in `pcall` and checked with `issecretvalue`. If the game hides an answer (Midnight restrictions) or raises an error, the unit is skipped silently. It can never throw an error to the player, and a "maybe" never alerts.
+
+### 14.2 When it stays quiet
+
+- **Transition only.** The alert fires when a player *starts* targeting you. A player who keeps targeting you does not repeat it every poll.
+- **Per-player cooldown** (default 5 s, 1 to 60): the same player (by `UnitGUID`, else by name) who stops and starts targeting you again inside the cooldown does not alert again. A **different** player alerts at once.
+- **One sound per second.** If several enemies target you together, each message replaces the previous one, but the sound plays at most once per second.
+- **Loading screens** (`LOADING_SCREEN_ENABLED` / `DISABLED`, and `PLAYER_ENTERING_WORLD`): nothing is shown, the message is hidden, and what the unit tokens pointed to is forgotten.
+- **While you are dead or a ghost** (`UnitIsDeadOrGhost("player")`).
+- **Sanctuary / friendly areas.** `C_PvP.GetZonePVPInfo()` returns the area type (the same call Blizzard's own zone text uses); `UnitIsPVPSanctuary("player")` is the fallback. Setting "Stay quiet in": *Sanctuary zones* (default), *Sanctuary and friendly territory*, or *Nowhere*.
+- Switched off in the Settings tab or with `/tia alert off`.
+
+### 14.3 Settings (saved per computer, `ns.db.settings.alert`)
+
+| Setting | Values | Default |
+|---|---|---|
+| `enabled` | on / off | on |
+| `sound` | on / off | on |
+| `soundKey` | `RAID_WARNING`, `READY_CHECK`, `ALARM_CLOCK_WARNING_3` (names in Blizzard's `SOUNDKIT`) | `RAID_WARNING` |
+| `channel` | `SFX`, `Master`, `Dialog`, `Ambience` (second argument of `PlaySound`, i.e. which volume slider applies) | `SFX` |
+| `cooldownSeconds` | 1 to 60 | 5 |
+| `durationSeconds` | 1 to 15 (fades included) | 4 |
+| `zoneFilter` | `off`, `sanctuary`, `friendly` | `sanctuary` |
+
+Values read from the saved file are checked on every use, so a hand-edited file cannot break the alert. Older saved data without `settings.alert` is filled with the defaults when the addon starts; this is an additive change, so **the schema version stays 2** and no migration is needed (a test covers it).
+
+The Settings tab has toggles for on/off and sound, pickers for sound, volume channel, cooldown, duration and quiet areas, a **Test alert** button, and a status line. Commands: `/tia alert test`, `/tia alert on`, `/tia alert off`, `/tia alert` (status).
+
+### 14.4 Verified and unverified
+
+| Item | Status | Evidence |
+|---|---|---|
+| `UnitIsUnit`, `UnitIsEnemy`, `UnitCanAttack`, `UnitIsFriend`, `UnitIsPlayer`, `UnitName`, `UnitLevel`, `UnitGUID`, `UnitExists`, `UnitIsDeadOrGhost`, `UnitIsPVPSanctuary`, `PlaySound`, `C_PvP` exist as functions/tables on Forever 1.60.1 | **Verified** | Atraeau's live in-game API export (`meta.interface = 16001`) and the Forever API documentation |
+| `UNIT_TARGET`, `NAME_PLATE_UNIT_ADDED`, `NAME_PLATE_UNIT_REMOVED`, `LOADING_SCREEN_ENABLED/DISABLED`, `PLAYER_ENTERING_WORLD` events and their signatures | **Verified (documentation)** | Forever API documentation (`UnitDocumentation`, `NamePlateDocumentation`, `Blizzard_APIDocumentation`) |
+| `C_PvP.GetZonePVPInfo()` used for the area type | **Partly verified**: the function is called by Blizzard's own `ZoneText.lua` and `Minimap.lua` in the Forever UI source, but the live export lists only the old global `GetZonePVPInfo` as missing, and `C_PvP` as present (its members were not listed) | Blizzard UI source; export |
+| Sound keys `RAID_WARNING`, `READY_CHECK`, `ALARM_CLOCK_WARNING_3` | **Verified in the Forever UI source** (`SoundKitConstants.lua`, used with `PlaySound(SOUNDKIT.X)`) | Blizzard UI source |
+| `PlaySound(id, "SFX")` | **Verified form** (`PlaySound(soundKitID, channel, ...)`), as Blizzard's UI calls it | Blizzard UI source |
+| Channel names `Master`, `Dialog`, `Ambience` | **Unverified**. If the game refuses a channel the addon retries with `SFX`, then with no channel | Standard retail channel names |
+| `UnitIsUnit(unit.."target", "player")` for **enemy players while you are in combat or in an instance** | **Unverified.** Midnight can mark unit identity and target information as *secret* on restricted maps; the code then skips the unit and counts it in `GetCounters().unknown`. In the worst case the alert is silent exactly where it matters most | Midnight restriction notes; needs an in-game test (checklist 14.7) |
+| That `UNIT_TARGET` fires for `nameplateN` tokens of other players | **Unverified.** The half-second poll is the fallback, so the alert can be up to 0.5 s late | Documentation lists the event but not which tokens it covers |
+| That enemy player nameplates exist in the places you want the alert (nameplates may be switched off or limited by your settings) | **Unverified.** The alert also watches `target`, `focus` and `mouseover` events, but an enemy you cannot see as a nameplate and have not targeted is not detectable by any addon | Game settings |
+| `UnitLevel` for an enemy player of a much higher level returns `-1` | Handled: shown as `??` | |
+| `FontString:GetFont/SetFont` for the alert text size (`alert.fontSize`, set to 0 to skip) | **Unverified**, same as section 13.3; a failure keeps the default size | |
+
+### 14.5 Changing the look (`alert` in `UI/Layout.lua`)
+
+`anchor` (screen point), `x`, `y`, `width`, `height`, `strata`, `font`, `fontSize` (0 keeps the font's size), `textColor`, `showBackground`, `background`, `border`, `fadeIn`, `fadeOut` (seconds) and `format` (use `{name}` and `{level}`). `UI/LayoutEngine.lua` checks all of it; invalid values keep their defaults and are listed in the login warning. The message ignores the mouse, so it never blocks clicks. The UI Editor canvas does not know the `alert` section yet: a `Layout.lua` it exports will drop the section, so copy it back (or keep the shipped values) after pasting.
+
+### 14.6 Limits
+
+- The alert cannot see players who are not on a nameplate, not your target and not your focus.
+- Cooldown and tracking are in memory only; they reset at a loading screen and `/reload`.
+- A player who keeps targeting you after a cooldown ended is not announced again until they drop and re-target you.
+- To fit eight tabs, the Overview quick-link buttons are narrower (104 px) and tab buttons have a smaller minimum width (76) so that eight tabs fit the 900 px window. Text fit is unverified.
+
+### 14.7 In-game test checklist (enemy target alert)
+
+Type `/console scriptErrors 1` first. You need an enemy player: a second account on the other faction, or a friend, ideally in a duel-free open-world PvP area. Note any error text exactly.
+
+1. [ ] `/reload`: no Lua error, no chat spam. A **Settings** tab appears after Administration and all eight tabs fit in the window. `/tia help` lists `/tia alert`.
+2. [ ] `/tia alert test`: a large red message "ALERTA: Jogador Teste (Nv 60) está te targetando!" appears in the middle of the screen, fades in and out in about 4 seconds, and a warning sound plays. Accents are shown correctly (á).
+3. [ ] Settings tab: switch the sound off, **Test alert** (message only); switch it on; change the sound and the volume channel, click **Test alert** each time. Report which channels you actually hear on.
+4. [ ] Settings tab: change cooldown to 10 s and duration to 6 s; `/reload`; the values are kept.
+5. [ ] **Real enemy:** an enemy player of the other faction targets you in the open world (nameplates on). The message shows their **real name and level** and the sound plays once. Report the delay between the target and the message.
+6. [ ] The enemy keeps targeting you for 30 seconds: **no** repeated message.
+7. [ ] The enemy clears the target and targets you again within 5 seconds: no second message. After more than 5 seconds: a new message.
+8. [ ] A second enemy player targets you while the first one still does: a new message with the second name at once.
+9. [ ] A **friendly** player, a guild member, an NPC, a pet or a guard targets you: no message.
+10. [ ] An enemy player with a skull level (much higher than you): the message shows `Nv ??`.
+11. [ ] **Combat and instances:** repeat 5 while you are in combat, then inside a battleground, dungeon or arena. Report whether the message still appears; if it does not, run `/tia diag` and send the "Target alert" line. This is the main unverified item.
+12. [ ] **Sanctuary:** stand in a sanctuary city and have an enemy target you: no message with the default setting. Set "Stay quiet in" to *Nowhere*: the message appears. Send the `/tia diag` lines for `C_PvP.GetZonePVPInfo` and `UnitIsPVPSanctuary`.
+13. [ ] Die and have an enemy target your corpse: no message. Walk through a loading screen: no message appears during it.
+14. [ ] `/tia alert off`: no message for a real enemy. `/tia alert on` brings it back. `/tia alert test` works even when off.
+15. [ ] Nothing is posted to any chat channel at any time.
+
+### 14.8 UI editor note
+
+The Settings tab and the `alert` section are new, so the layout editor canvas (outside this repository) does not show them yet. Block `alert` of the `settings` page and the `alert` section follow the same rules as the rest of `UI/Layout.lua`.
+
+### 14.9 Offline checks run
+
+`luac5.1 -p` on every file and `luacheck .` are clean. `lua5.1 tests/run.lua`: 109 tests pass, including `tests/test_targetalert.lua` (27 tests): enemy player with name and level, event sources, ignored units (NPC, friend, not targeting, missing unit, neutral), `UnitCanAttack` fallback, `??` for skull/nil/secret levels, no repeat while targeting, cooldown and different-player rules, sound limit, poll fallback, nameplate reuse, loading and dead, zone filters with and without `C_PvP`, secret and failing game answers, fallback name, on/off/test commands, sound off and channel fallback, settings validation and persistence, older saved data (no schema bump), hand-edited saved data, fade timing, Settings tab controls, missing game functions, and that nothing is sent to chat. The fake client is a test double (see `tests/fakewow.lua`): it proves the addon logic, not the game's behaviour.
