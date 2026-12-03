@@ -87,6 +87,8 @@ function Diagnostics.Run()
 		{ "In chat messaging lockdown", probe("C_ChatInfo.InChatMessagingLockdown") },
 		{ "Chat restriction active", chatRestriction },
 		{ "Target alert", ns.TargetAlert.StatusLine() },
+		{ "Minimap button", ns.MinimapIcon.StatusLine() },
+		{ "Minimap frame", ("%s, GetCursorPosition %s"):format(type(Minimap) == "table" and "present" or "missing", type(GetCursorPosition) == "function" and "present" or "missing") },
 		{ "C_PvP.GetZonePVPInfo", probe("C_PvP.GetZonePVPInfo") },
 		{ "UnitIsPVPSanctuary", probe("UnitIsPVPSanctuary", "player") },
 		{ "In combat", tostring(InCombatLockdown() and true or false) },

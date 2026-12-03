@@ -4,7 +4,10 @@
 ## Author: Terceira Idade Ativa
 ## Version: @project-version@
 ## SavedVariables: TerceiraIdadeAtivaDB
+## IconTexture: Interface\Icons\ACHIEVEMENT_GUILDPERK_MOBILEBANKING
 ## AddonCompartmentFunc: TerceiraIdadeAtiva_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: TerceiraIdadeAtiva_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: TerceiraIdadeAtiva_OnCompartmentLeave
 ## X-Curse-Project-ID: 1844690
 ## X-Website: https://github.com/PineapplePizzaK3/TIA-Addon
 ## X-License: MIT
@@ -29,12 +32,14 @@ Services\Members.lua
 Services\GuildSettings.lua
 Services\Recruitment.lua
 Services\TargetAlert.lua
+Services\MinimapIcon.lua
 UI\Layout.lua
 UI\LayoutEngine.lua
 UI\Theme.lua
 UI\Components.lua
 UI\Forms.lua
 UI\TargetAlertFrame.lua
+UI\MinimapButton.lua
 UI\Navigation.lua
 UI\Header.lua
 Modules\Dashboard.lua

@@ -133,10 +133,3 @@ ns.On("PLAYER_LOGIN", function()
 	end
 	ns.Debug("Ready. Type /tia to open the window.")
 end)
-
--- Addon compartment entry (TOC: AddonCompartmentFunc). Must be a global.
-function TerceiraIdadeAtiva_OnCompartmentClick()
-	if ns.MainWindow then
-		ns.MainWindow.Toggle()
-	end
-end

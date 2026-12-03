@@ -70,7 +70,7 @@ Evidence key for section 3:
 | Escape to close | `UISpecialFrames` (table of frame names), used by `CloseSpecialWindows()` | U (`Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua`); A (KingsGambit) | Window name added at creation | Low |
 | Class colours | `RAID_CLASS_COLORS[classFile].colorStr`, `UnitClass("player")` | U (`Blizzard_SharedXML/ClassColors.lua`), G | Header and later roster | None |
 | Player name | `UnitNameUnmodified("player")` → name, surname; `NameUtil.GetUnmodifiedUnitFullName("player")`; `UnitGUID("player")` | G, U, O | Header; GUID keys later | None |
-| Minimap entry | TOC `## AddonCompartmentFunc` | W (directive confirmed for Forever), U (`Blizzard_Minimap/Camelot/AddonCompartment.lua`) | Click the addon in the minimap addon list to toggle the window | Low |
+| Minimap entry | TOC `## AddonCompartmentFunc`, `AddonCompartmentFuncOnEnter`, `AddonCompartmentFuncOnLeave`, `IconTexture` | W (directive confirmed for Forever), U (`Blizzard_Minimap/Camelot/AddonCompartment.lua`) | Click the addon in the minimap addon list to toggle the window; hover shows a tooltip. Also a native minimap button (section 15) | Low |
 | Serialisation (later) | `C_EncodingUtil` (CBOR, JSON, Base64, Deflate) | G, D | Phase 4 payloads instead of bundling libraries | Not yet tried |
 
 ## 4. Uncertain or unverified APIs and behaviour
@@ -105,10 +105,10 @@ TIA-Addon/                       repository root
       Protocol.lua  Sync.lua
     Services/                    data logic without any UI
       Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
-      TargetAlert.lua
+      TargetAlert.lua  MinimapIcon.lua
     UI/
       Theme.lua  Components.lua  Forms.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
-      TargetAlertFrame.lua
+      TargetAlertFrame.lua  MinimapButton.lua
     Modules/                     one tab each
       Dashboard.lua  Members.lua  Professions.lua  Events.lua
       Announcements.lua  Recruitment.lua  Administration.lua  Settings.lua
@@ -178,6 +178,7 @@ Saved data is written to `C:\Program Files (x86)\World of Warcraft\_forever_\WTF
 | `/tia sync` | Ask online members to compare guild data with you now (30 s cooldown) |
 | `/tia resetpos` | Move the window back to the centre |
 | `/tia alert [test\|on\|off]` | Enemy target alert: show a sample, switch on or off (saved), or print its status (section 14) |
+| `/tia minimap [on\|off\|reset]` | Minimap button: show, hide (saved), put back at its default place, or print its status (section 15) |
 | `/tia version` | Addon version, data schema, client interface |
 | `/tia help` | List commands |
 
@@ -195,7 +196,7 @@ Before you start, type `/console scriptErrors 1` so that Lua errors are shown on
 8. [ ] `/tia debug` prints "Debug messages on". After `/reload`, debug lines appear in chat. `/tia debug off` stops them.
 9. [ ] `/tia diag` prints about 20 lines. **Please copy all of them into your reply.** The `IsGuildOfficer`, `CanEditOfficerNote`, `Channels` and restriction lines are especially important.
 10. [ ] `/tia ping` (while in the guild) prints "Ping sent… (result: Success)" and then "Echo received via GUILD (sender shown as "…")". Please send the exact text, or "No echo…" if that is what you see.
-11. [ ] Open the addon list in the minimap addon-compartment button: clicking "Terceira Idade Ativa - Guild Hub" toggles the window.
+11. [ ] Open the addon list in the minimap addon-compartment button: clicking "Terceira Idade Ativa - Guild Hub" toggles the window. (Section 15.7 repeats this with the icon, tooltip and the native minimap button.)
 12. [ ] Optional: open the window during combat and close it again. There should be no error and no "action blocked" message.
 13. [ ] Optional: on a character without a guild, `/tia` shows "Not in a guild…" without errors.
 14. [ ] After `/reload` or logout, the file `WTF\Account\<ACCOUNT>\SavedVariables\TerceiraIdadeAtiva.lua` exists. Please attach it if anything looked wrong.
@@ -209,7 +210,7 @@ Before you start, type `/console scriptErrors 1` so that Lua errors are shown on
   - diagnostics output and saving;
   - ping send, cooldown and echo, plus malformed or foreign messages being ignored;
   - SavedVariables recovery: a non-table DB is reset, wrong-typed values are repaired, deleted templates are not re-seeded, and a newer schema is left untouched.
-- The harness also flags the global `TerceiraIdadeAtiva_OnCompartmentClick`. That global is intentional: the TOC's `AddonCompartmentFunc` directive needs it, and the harness simply does not know about that directive.
+- The harness also flags the globals `TerceiraIdadeAtiva_OnCompartmentClick`, `TerceiraIdadeAtiva_OnCompartmentEnter` and `TerceiraIdadeAtiva_OnCompartmentLeave`. Those globals are intentional: the TOC's `AddonCompartmentFunc*` directives need them, and the harness simply does not know about those directives.
 - **Not verified:** visual layout, real API return values, taint, and anything else that needs the real client.
 
 ---
@@ -488,9 +489,10 @@ The look and arrangement of the window come from one settings file, `TerceiraIda
 | `header` | `logoText` (up to 6 characters) |
 | `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 8 tabs |
 | `alert` | The enemy target alert message (section 14.5): screen anchor and offset, size, strata, font, text/background/border colours, fades, message format |
+| `minimap` | The minimap button (section 15.5): `size`, `iconSize`, `borderWidth`, `defaultAngle`, `radiusOffset`, `fallbackRadius`, `strata`, `frameLevel`, `icon`, `iconTrim` and the border, background and highlight colours |
 | `pages.<tab>` | `leftWidth`, `columnGap`, and a `blocks` list: order, `visible`, `column` (`"full"`, `"left"`, `"right"`), `gap` above, `height` (number, `"fill"` or `"auto"`), `width` (number or 0 for automatic) |
 
-Blocks per tab: Overview `stats`, `announcements`, `events`, `links`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`; Settings `alert`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
+Blocks per tab: Overview `stats`, `announcements`, `events`, `links`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`; Settings `alert`, `minimap`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
 
 Placement rule: `"full"` blocks span the width. Consecutive left/right blocks form a band; each column stacks downwards from the top of the band, and a column that is alone in its band takes the whole width. `"fill"` reaches the bottom only for the last block of a column in the last band; anywhere else it falls back to 120 pixels.
 
@@ -508,7 +510,7 @@ Placement rule: `"full"` blocks span the width. Consecutive left/right blocks fo
 
 ### 13.4 Offline checks
 
-`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 109 tests (80 when this section was written), including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
+`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 130 tests (80 when this section was written), including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
 
 ---
 
@@ -607,3 +609,78 @@ The Settings tab and the `alert` section are new, so the layout editor canvas (o
 ### 14.9 Offline checks run
 
 `luac5.1 -p` on every file and `luacheck .` are clean. `lua5.1 tests/run.lua`: 109 tests pass, including `tests/test_targetalert.lua` (27 tests): enemy player with name and level, event sources, ignored units (NPC, friend, not targeting, missing unit, neutral), `UnitCanAttack` fallback, `??` for skull/nil/secret levels, no repeat while targeting, cooldown and different-player rules, sound limit, poll fallback, nameplate reuse, loading and dead, zone filters with and without `C_PvP`, secret and failing game answers, fallback name, on/off/test commands, sound off and channel fallback, settings validation and persistence, older saved data (no schema bump), hand-edited saved data, fade timing, Settings tab controls, missing game functions, and that nothing is sent to chat. The fake client is a test double (see `tests/fakewow.lua`): it proves the addon logic, not the game's behaviour.
+
+---
+
+## 15. Minimap quick access
+
+Two entries open the same window from the minimap area:
+
+1. **The addon list next to the minimap** (the Addon Compartment). The entry comes from the TOC lines `## IconTexture`, `## AddonCompartmentFunc`, `## AddonCompartmentFuncOnEnter` and `## AddonCompartmentFuncOnLeave`, and three global functions at the end of `UI/MinimapButton.lua`. Left-click toggles the window. The tooltip shows the name, the version and the hints.
+2. **A native round button on the minimap** (no libraries). Left-click toggles the window, right-click opens the **Settings** tab, dragging moves it around the minimap edge, and the tooltip shows the name, version and hints. Its position and on/off state are saved on this computer only (`ns.db.settings.minimap = { hide, angle }`, no schema change; older saved data simply gets the defaults).
+
+Files: `Services/MinimapIcon.lua` (saved settings, angle and distance maths, status line), `UI/MinimapButton.lua` (the button and the compartment functions), the `minimap` section of `UI/Layout.lua` (look and defaults), the **Minimap button** panel in `Modules/Settings.lua` and `/tia minimap` in `Commands.lua`. `MainWindow.OpenTab(key)` opens the window on a given tab.
+
+### 15.1 Settings
+
+| Setting | Where | Default |
+|---|---|---|
+| Show the minimap button | Settings tab toggle, or `/tia minimap on` and `/tia minimap off` | on |
+| Position (angle around the minimap) | Drag the button; the Settings tab **Reset position** button or `/tia minimap reset` puts it back and shows it | 225 degrees (bottom left) |
+
+`/tia minimap` without an argument prints the status line (also part of `/tia diag`). Hiding the button does not remove the entry in the minimap addon list: that one is controlled by the client and the TOC.
+
+### 15.2 Verified and unverified
+
+| Item | Status | Evidence |
+|---|---|---|
+| The Addon Compartment exists on Forever 16001 and is built from the TOC fields `IconTexture` / `IconAtlas`, `AddonCompartmentFunc`, `AddonCompartmentFuncOnEnter` and `AddonCompartmentFuncOnLeave`, registered when the player enters the world | **Verified in the Forever UI source** | `Blizzard_Minimap/Camelot/AddonCompartment.lua` (the Mainline `AddonCompartmentMixin`) |
+| The click function is called as `(addonName, buttonName)`; the enter and leave functions as `(addonName, menuButtonFrame)` | **Verified in the Forever UI source** | Same file |
+| `AddonCompartmentFrame:RegisterAddon(data)` exists | **Verified in the source**, but **not used**: the TOC entry already registers the addon, and calling it too would list the addon twice. `/tia diag` only reports whether it is present | Same file |
+| The icon `Interface\Icons\ACHIEVEMENT_GUILDPERK_MOBILEBANKING` exists on the client | **Verified only by Blizzard's own use** (`Camelot/BankFrame.xml` in the Forever UI source), not by loading it in the game. If it is missing the entry shows the green "missing texture" square, which only changes the look | Blizzard UI source |
+| `Texture:SetMask("Interface\CharacterFrame\TempPortraitAlphaMask")` makes a texture round | **Verified form** (Blizzard's UI uses this mask path with `SetMask`); **unverified** on colour textures. If the game refuses, the button stays square but works | Blizzard UI source |
+| The global `Minimap` frame, `Minimap:GetWidth()`, `GetCenter()`, `GetEffectiveScale()` and `GetCursorPosition()` | **Verified** as the standard frame and cursor API used by Blizzard's UI; the button and drag are guarded and do nothing if any is missing | Blizzard UI source |
+| Placement (distance from the minimap edge), the look next to other addons' buttons, and the drag feel | **Unverified**: needs the game. `radiusOffset` and `fallbackRadius` are tokens (15.5) | |
+| Right-click on the **addon list entry** | **Unverified.** The function handles `"RightButton"` (opens Settings), but whether the list calls it for right-clicks is not confirmed | `AddonCompartment.lua` only shows the signature |
+| That a click right after a drag is swallowed by the game | **Unverified.** The button ignores clicks for 0.1 s after a drag in any case | |
+
+### 15.3 Safety
+
+- Every game call is guarded (`pcall` or presence checks). Without a `Minimap` frame the button is not created and `/tia diag` says "Minimap frame missing"; a refused mask only leaves the button square.
+- Hand-edited saved values (wrong types, NaN, angles outside 0 to 360) are repaired or wrapped; secret values are rejected.
+- The compartment functions do nothing before the main window code is loaded.
+
+### 15.4 `/tia diag`
+
+Two lines: `Minimap button` (setting, angle, whether the button exists and is shown, and the `AddonCompartmentFrame` / `RegisterAddon` state) and `Minimap frame` (whether `Minimap` and `GetCursorPosition` exist).
+
+### 15.5 Changing the look (`minimap` in `UI/Layout.lua`)
+
+`size`, `iconSize` (must fit inside `size` minus both borders; a larger value is reported and reduced), `borderWidth`, `defaultAngle` (degrees; 0 = right, 90 = above, 225 = bottom left), `radiusOffset` (pixels from the minimap edge to the button centre), `fallbackRadius` (distance used if the game does not report the minimap size), `strata`, `frameLevel`, `icon`, `iconTrim`, and `borderColor`, `backgroundColor`, `highlightColor`. `UI/LayoutEngine.lua` checks all of it; invalid values keep their defaults and are listed in the login warning. **Keep `icon` equal to `## IconTexture` in the `.toc`**: the TOC cannot read `Layout.lua`, and a test compares the two. The UI Editor canvas does not know the `minimap` section: a `Layout.lua` it exports will drop it.
+
+### 15.6 Limits
+
+- The addon list entry has no setting of its own; it is always there when the client builds the compartment.
+- The button is not collected into a "minimap button bag" by other addons unless they pick up frames parented to the minimap.
+- The saved angle is per account (SavedVariables), not per character.
+
+### 15.7 In-game test checklist (botao do minimapa)
+
+Digite `/console scriptErrors 1` antes. Anote qualquer texto de erro exatamente como aparece.
+
+1. [ ] `/reload`: nenhum erro de Lua e nenhuma mensagem nova no chat. O botao redondo aparece no minimapa, no canto inferior esquerdo, com o icone de banco/cofre.
+2. [ ] Clique esquerdo no botao: a janela abre. Clique esquerdo de novo: a janela fecha.
+3. [ ] Clique direito no botao: a janela abre direto na aba **Settings** (mesmo se estava fechada ou em outra aba).
+4. [ ] Passe o mouse no botao: o tooltip mostra o nome do addon, a versao e as dicas (clique esquerdo, clique direito, arrastar). Tire o mouse: o tooltip some.
+5. [ ] Arraste o botao em volta do minimapa: ele segue o mouse e fica na borda. Solte: a janela nao abre nem fecha por causa do arrasto. Faca `/reload`: ele continua no mesmo lugar.
+6. [ ] Abra a lista de addons ao lado do minimapa (botao do Addon Compartment): "Terceira Idade Ativa - Guild Hub" aparece **com o icone**. Clique esquerdo abre/fecha a janela. Passe o mouse: o tooltip aparece. **Teste tambem o clique direito** e diga o que acontece (abre a aba Settings ou nao).
+7. [ ] Aba Settings, painel **Minimap button**: desmarque "Show the minimap button": o botao some na hora. Marque de novo: ele volta. Faca `/reload` com ele desmarcado: continua escondido.
+8. [ ] `/tia minimap off`, `/tia minimap on`, `/tia minimap reset` (depois de arrastar o botao): ele esconde, mostra e volta ao canto padrao. `/tia minimap` mostra a linha de status. `/tia minimap xyz` mostra a mensagem de opcao desconhecida.
+9. [ ] Botao **Reset position** na aba Settings: o botao volta ao canto padrao.
+10. [ ] `/tia diag`: copie as linhas **Minimap button** e **Minimap frame** na resposta.
+11. [ ] Compare a distancia e o tamanho com os outros botoes do minimapa (por exemplo o de calendario ou rastreamento). Diga se fica sobreposto ou longe demais; se precisar, ajuste `radiusOffset` e `size` no `UI/Layout.lua`.
+12. [ ] Em combate: o clique esquerdo abre e fecha a janela sem erro e sem mensagem de "acao bloqueada".
+
+### 15.8 Offline checks run
+
+`luac5.1 -p` and `luacheck TerceiraIdadeAtiva tests` are clean. `lua5.1 tests/run.lua`: 130 tests pass, 21 of them in `tests/test_minimap.lua`: default placement and mask, left and right click, tooltip, drag with the cursor scale, save and reload, the click guard after a drag, `/tia minimap on|off|reset`, a button hidden at login, the Settings tab toggle and reset button, older and hand-edited saved data, geometry helpers, a missing `Minimap` frame, a refused mask, a missing cursor function, the three compartment functions, the TOC lines (and the icon equal to the layout token), the diagnostic lines, and layout token validation. The fake client is a test double (see `tests/fakewow.lua`): it proves the addon logic, not the game's behaviour.

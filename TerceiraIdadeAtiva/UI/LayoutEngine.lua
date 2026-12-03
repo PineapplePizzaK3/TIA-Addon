@@ -99,6 +99,21 @@ Layout.DEFAULTS = {
 		fadeOut = 0.8,
 		format = "ALERTA: {name} (Nv {level}) est\195\161 te targetando!",
 	},
+	minimap = {
+		size = 32,
+		iconSize = 22,
+		borderWidth = 2,
+		defaultAngle = 225,
+		radiusOffset = 5,
+		fallbackRadius = 105,
+		strata = "MEDIUM",
+		frameLevel = 8,
+		icon = "Interface\\Icons\\ACHIEVEMENT_GUILDPERK_MOBILEBANKING",
+		iconTrim = 0.08,
+		borderColor = rgba(0.55, 0.45, 0.18, 1),
+		backgroundColor = rgba(0.06, 0.05, 0.04, 1),
+		highlightColor = rgba(1, 1, 1, 0.25),
+	},
 	tabs = {
 		{ key = "overview", label = "Overview", visible = true },
 		{ key = "members", label = "Members", visible = true },
@@ -148,6 +163,7 @@ Layout.DEFAULTS = {
 		}),
 		settings = panels(417, {
 			block("alert", "left", 0, "fill"),
+			block("minimap", "right", 0, 214),
 		}),
 	},
 }
@@ -177,6 +193,15 @@ local ALERT_LIMITS = {
 	fontSize = { 6, 72 },
 	fadeIn = { 0, 5 },
 	fadeOut = { 0, 5 },
+}
+local MINIMAP_LIMITS = {
+	size = { 16, 64 },
+	borderWidth = { 0, 8 },
+	defaultAngle = { 0, 360 },
+	radiusOffset = { -30, 60 },
+	fallbackRadius = { 40, 250 },
+	frameLevel = { 1, 50 },
+	iconTrim = { 0, 0.3 },
 }
 local WINDOW_LIMITS = { width = { 700, 1600 }, height = { 500, 1100 } }
 
@@ -428,6 +453,33 @@ local function mergeAlert(defaults, given)
 	return out
 end
 
+-- Minimap button (UI/MinimapButton.lua). Sizes are in pixels; angles in degrees (0 = right of the
+-- minimap, 90 = above it). `iconSize` must fit inside `size` minus the border on both sides.
+local function mergeMinimap(defaults, given)
+	local out = {}
+	for key, limits in pairs(MINIMAP_LIMITS) do
+		out[key] = number(given[key], limits, "minimap." .. key, defaults[key])
+	end
+	out.strata = choice(STRATA, given.strata, "minimap.strata", defaults.strata)
+	out.icon = text(given.icon, "minimap.icon", defaults.icon, 200)
+	if not out.icon:match("%S") then
+		problem("minimap.icon")
+		out.icon = defaults.icon
+	end
+	local room = out.size - 2 * out.borderWidth
+	out.iconSize = number(given.iconSize, { 8, 60 }, "minimap.iconSize", defaults.iconSize)
+	if out.iconSize > room then
+		if given.iconSize ~= nil then
+			problem("minimap.iconSize")
+		end
+		out.iconSize = math.max(8, room)
+	end
+	for _, key in ipairs({ "borderColor", "backgroundColor", "highlightColor" }) do
+		out[key] = color(given[key], "minimap." .. key, defaults[key])
+	end
+	return out
+end
+
 -- Builds the effective settings from a settings table (normally ns.LayoutSettings).
 -- Returns the settings and the list of invalid paths.
 function Layout.Resolve(settings)
@@ -482,6 +534,7 @@ function Layout.Resolve(settings)
 	out.header = { logoText = text(header.logoText, "header.logoText", defaults.header.logoText, 6) }
 
 	out.alert = mergeAlert(defaults.alert, section(settings, "alert"))
+	out.minimap = mergeMinimap(defaults.minimap, section(settings, "minimap"))
 
 	out.tabs = mergeTabs(settings.tabs)
 

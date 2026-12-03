@@ -22,7 +22,7 @@ SetMovable EnableMouse RegisterForDrag StartMoving StopMovingOrSizing SetBackdro
 SetBackdropBorderColor SetTextColor SetJustifyH SetJustifyV SetColorTexture SetAllPoints SetOwner
 AddLine SetFontObject SetAutoFocus SetTextInsets SetMultiLine SetMaxLetters SetClipsChildren
 EnableMouseWheel SetAlpha SetFocus ClearFocus HighlightText SetCursorPosition SetNumeric SetVerticalScroll
-SetScrollChild SetTexture SetVertexColor SetHeightPixels SetFrameLevel SetEnabled SetWordWrap SetMaxLines
+SetScrollChild SetVertexColor SetHeightPixels SetFrameLevel SetEnabled SetWordWrap SetMaxLines
 SetNonSpaceWrap SetShown SetPropagateKeyboardInput SetHitRectInsets SetID SetParent SetTexCoord
 SetFont
 ]]
@@ -82,7 +82,17 @@ function Frame:RegisterEvent(event) self._events[event] = true end
 function Frame:UnregisterEvent(event) self._events[event] = nil end
 function Frame:RegisterForClicks() end
 function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
-function Frame:SetPoint() self._points = self._points + 1 end
+function Frame:SetPoint(...)
+	self._points = self._points + 1
+	self._lastPoint = { ... }
+end
+function Frame:SetTexture(path) self._texture = path end
+function Frame:SetMask(path)
+	if self._client and self._client.maskFails then
+		error("fake client: SetMask refused", 0)
+	end
+	self._mask = path
+end
 function Frame:GetStringWidth() return 6 * #self._text end
 function Frame:GetStringHeight() return 12 end
 function Frame:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
@@ -91,6 +101,10 @@ function Frame:GetHeight() return self._height or 20 end
 function Frame:SetWidth(w) self._width = w end
 function Frame:SetHeight(h) self._height = h end
 function Frame:SetSize(w, h) self._width, self._height = w, h end
+function Frame:GetCenter()
+	if self._center then return self._center[1], self._center[2] end
+end
+function Frame:GetEffectiveScale() return self._scale or 1 end
 function Frame:GetParent() return self._parent end
 function Frame:GetName() return self._name end
 function Frame:GetNumLines() return 1 end
@@ -100,14 +114,16 @@ function Frame:CreateFontString(_, _, _)
 	return Frame:new(self._world, "FontString", nil, self)
 end
 function Frame:CreateTexture()
-	return Frame:new(self._world, "Texture", nil, self)
+	local texture = Frame:new(self._world, "Texture", nil, self)
+	texture._client = self._client
+	return texture
 end
 function Frame:SetChecked(value) self._checked = value and true or false end
 function Frame:GetChecked() return self._checked end
 
 -- Simulated user actions used by tests.
-function Frame:Click()
-	if self._scripts.OnClick then self._scripts.OnClick(self, "LeftButton") end
+function Frame:Click(mouseButton)
+	if self._scripts.OnClick then self._scripts.OnClick(self, mouseButton or "LeftButton") end
 end
 
 Frame.__index = function(self, key)
@@ -238,7 +254,8 @@ local ENUM_SEND = {
 --          officerPermission (what the game's own check says), rankFlags (table or nil),
 --          channels ({ {id, name} }), restricted, noOfficerApi,
 --          noZoneApi (no C_PvP.GetZonePVPInfo),
---          afterFile (function(path, ns) called after each addon file loads)
+--          afterFile (function(path, ns) called after each addon file loads), noMinimap (no Minimap
+--          frame), compartment (AddonCompartmentFrame exists), maskFails (Texture:SetMask raises)
 function World:NewClient(options)
 	options = options or {}
 	local client = setmetatable({
@@ -262,6 +279,7 @@ function World:NewClient(options)
 		prefixes = {},
 		repoDir = options.repoDir,
 		afterFile = options.afterFile,
+		maskFails = options.maskFails,
 		widgets = nil,
 	}, Client)
 	self.clients[#self.clients + 1] = client
@@ -307,9 +325,24 @@ function Client:_buildEnvironment(options)
 	end
 	env.UIParent = newWidget("Frame", "UIParent")
 	env.GameTooltip = newWidget("GameTooltip", "GameTooltip")
-	function env.GameTooltip.SetText() end
-	function env.GameTooltip.Show() end
+	-- client.tooltip records what the last tooltip showed: { owner, anchor, title, lines, shown }.
+	function env.GameTooltip.SetOwner(_, owner, anchor) client.tooltip = { owner = owner, anchor = anchor, lines = {}, shown = false } end
+	function env.GameTooltip.SetText(_, text) client.tooltip = client.tooltip or { lines = {} }; client.tooltip.title = text end
+	function env.GameTooltip.AddLine(_, text) client.tooltip = client.tooltip or { lines = {} }; table.insert(client.tooltip.lines, text) end
+	function env.GameTooltip.Show() if client.tooltip then client.tooltip.shown = true end end
+	function env.GameTooltip.Hide() if client.tooltip then client.tooltip.shown = false end end
 	env.UISpecialFrames = {}
+	-- The minimap: a 140 wide frame centred at (500, 400); client.cursor is what GetCursorPosition returns.
+	-- options.noMinimap leaves the Minimap frame out; options.compartment adds AddonCompartmentFrame.
+	if not options.noMinimap then
+		env.Minimap = newWidget("Minimap", "Minimap")
+		env.Minimap._width, env.Minimap._height, env.Minimap._center = 140, 140, { 500, 400 }
+	end
+	client.cursor = { 0, 0 }
+	env.GetCursorPosition = function() return client.cursor[1], client.cursor[2] end
+	if options.compartment then
+		env.AddonCompartmentFrame = { RegisterAddon = function() end }
+	end
 	env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, message) client.chat[#client.chat + 1] = message end }
 	env.SlashCmdList = {}
 	env.RAID_CLASS_COLORS = { MAGE = { colorStr = "ff3fc7eb" }, PRIEST = { colorStr = "ffffffff" }, WARRIOR = { colorStr = "ffc79c6e" } }

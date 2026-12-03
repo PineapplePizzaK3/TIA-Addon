@@ -29,6 +29,16 @@ ns.Config = {
 		FRAME_NAME = "TerceiraIdadeAtivaAlertFrame",
 	},
 
+	-- Minimap button (Services/MinimapIcon.lua, UI/MinimapButton.lua). Size, colours and default
+	-- position are tokens in UI/Layout.lua.
+	MINIMAP = {
+		BUTTON_NAME = "TerceiraIdadeAtivaMinimapButton",
+		-- Round mask used by Blizzard's own UI (Texture:SetMask in Blizzard_FrameXML AlertFrameSystems.lua).
+		CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask",
+		-- Tab opened by right-clicking the button or the compartment entry.
+		RIGHT_CLICK_TAB = "settings",
+	},
+
 	-- Every tab the addon has. Order, labels and visibility on screen come from UI/Layout.lua.
 	-- `officerOnly` tabs show a locked message to members; it controls UI access only.
 	TABS = {
@@ -80,7 +90,7 @@ ns.Config = {
 			key = "settings",
 			label = "Settings",
 			phase = 8,
-			description = "Personal settings for this computer, such as the enemy target alert.",
+			description = "Personal settings for this computer: the enemy target alert and the minimap button.",
 		},
 	},
 
