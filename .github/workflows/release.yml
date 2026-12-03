@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check CurseForge settings
+        run: |
+          project_id=$(sed -n 's/^## X-Curse-Project-ID:[[:space:]]*\([0-9]*\).*/\1/p' TerceiraIdadeAtiva/TerceiraIdadeAtiva.toc | tr -d '\r')
+          if [ -z "$project_id" ] || [ "$project_id" = "000000" ]; then
+            echo "::error file=TerceiraIdadeAtiva/TerceiraIdadeAtiva.toc::Set '## X-Curse-Project-ID:' to the real CurseForge project ID."
+            exit 1
+          fi
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::error::Repository secret CF_API_KEY is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "CurseForge project ID: $project_id"
+
+      # The addon lives in TerceiraIdadeAtiva/ but the packager needs the TOC
+      # at the checkout root (it also only copies files known to git). Flatten
+      # the working tree here; nothing is committed or pushed.
+      - name: Move addon files to the checkout root
+        run: |
+          shopt -s dotglob
+          mv TerceiraIdadeAtiva/* .
+          rmdir TerceiraIdadeAtiva
+          rm -f README.md
+          git add -A
+          test -f TerceiraIdadeAtiva.toc
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
