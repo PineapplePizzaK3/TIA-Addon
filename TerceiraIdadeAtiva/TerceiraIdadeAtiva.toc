@@ -10,14 +10,27 @@
 ## X-License: MIT
 
 Config.lua
+Util.lua
 Core.lua
 Database\Defaults.lua
 Database\Migrations.lua
 Database\Storage.lua
+Database\Validation.lua
+Database\Collections.lua
 GuildInfo.lua
+Roster.lua
 Permissions.lua
+Communication\Protocol.lua
+Communication\Sync.lua
+Services\Announcements.lua
+Services\Events.lua
+Services\Professions.lua
+Services\Members.lua
+Services\GuildSettings.lua
+Services\Recruitment.lua
 UI\Theme.lua
 UI\Components.lua
+UI\Forms.lua
 UI\Navigation.lua
 UI\Header.lua
 Modules\Dashboard.lua
@@ -27,6 +40,7 @@ Modules\Events.lua
 Modules\Announcements.lua
 Modules\Recruitment.lua
 Modules\Administration.lua
+UI\RecruitPrompt.lua
 UI\MainWindow.lua
 Diagnostics.lua
 Commands.lua

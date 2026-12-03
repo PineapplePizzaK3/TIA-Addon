@@ -1,12 +1,12 @@
-# Terceira Idade Ativa — Guild Hub (Phase 2)
+# Terceira Idade Ativa — Guild Hub
 
 In-game guild hub for **Terceira Idade Ativa** on **World of Warcraft: Forever** (US). Folder and addon name: `TerceiraIdadeAtiva`. Slash command: `/tia`.
 
 **Phase 1** (foundation: TOC, core, SavedVariables, `/tia`, diagnostics, basic window) was tested in the game and works.
 
-**Phase 2 status:** full main interface — header, seven navigable tabs, a dark and gold theme, reusable components, and a placeholder page for every module with honest empty states. Officer-only areas are shown to officers and locked for members. There is still **no guild data storage, roster directory, sync or recruitment sending**; see [section 11](#11-phase-2-main-interface).
+**Phase 2** (main interface) is done and covered by its own checklist (section 11). **Phases 3 to 7 are now implemented** in one go (section 12): stored guild data with validation, a member directory, professions, events with sign-ups, announcements, guild-wide sync over addon messages, a recruitment helper and the finished Administration tab.
 
-**Phase 2 is not tested in the game** (the code passed offline checks only). Please run the [Phase 2 checklist](#113-phase-2-in-game-test-checklist) and report back before Phase 3 starts.
+**Nothing from Phases 2 to 7 has been tested in the game.** The code passed offline checks only (syntax, luacheck and a Lua 5.1 test suite with a fake client, see section 12.8). Please run the [Phase 3-7 checklist](#127-in-game-test-checklist-phases-3-7) and report back. Items the game must still confirm are listed in [section 12.6](#126-unverified-apis-and-assumptions-phases-3-7).
 
 **Source and releases:** <https://github.com/PineapplePizzaK3/TIA-Addon>. CurseForge packages the addon automatically from this repository: commits to `main` become alpha files, and a version tag (the first release is `v0.1.0`) becomes a release file for WoW Forever (game version 1.60.1). Guild members install and update it through the CurseForge app. Release notes are in `CHANGELOG.md` in the repository.
 
@@ -90,30 +90,34 @@ These must not be load-bearing until confirmed in game:
 ## 5. Proposed final folder structure
 
 ```
-TerceiraIdadeAtiva/
-  TerceiraIdadeAtiva.toc
-  Config.lua                 constants, tab list, limits
-  Core.lua                   namespace, chat output, debug, error reporting, event dispatch
-  GuildInfo.lua              read-only guild snapshot from the game API (Phase 2)
-  Permissions.lua            officer / member / unknown state for UI access (Phase 2)
-  Commands.lua               /tia
-  Diagnostics.lua            /tia diag, /tia ping (kept as a support tool)
-  Database/
-    Defaults.lua  Storage.lua  Migrations.lua  Validation.lua (Phase 3)
-  Communication/             (Phase 4)
-    Protocol.lua  Messages.lua  Sync.lua  Permissions.lua
-  Modules/                   (Phases 2–7)
-    Dashboard.lua  Members.lua  Professions.lua  Events.lua
-    Announcements.lua  Recruitment.lua  Administration.lua
-  UI/
-    Theme.lua  Components.lua  Navigation.lua  Header.lua  MainWindow.lua   (all Phase 2)
-  README.md
+TIA-Addon/                       repository root
+  README.md  CHANGELOG.md  LICENSE
+  .pkgmeta  .luacheckrc  .gitignore
+  .github/workflows/release.yml
+  tests/                         offline test suite (not packaged)
+  TerceiraIdadeAtiva/            the addon folder: everything the game loads
+    TerceiraIdadeAtiva.toc
+    Config.lua  Util.lua  Core.lua  Commands.lua  Diagnostics.lua
+    GuildInfo.lua  Roster.lua  Permissions.lua
+    Database/
+      Defaults.lua  Storage.lua  Migrations.lua  Validation.lua  Collections.lua
+    Communication/
+      Protocol.lua  Sync.lua
+    Services/                    data logic without any UI
+      Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
+    UI/
+      Theme.lua  Components.lua  Forms.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
+    Modules/                     one tab each
+      Dashboard.lua  Members.lua  Professions.lua  Events.lua
+      Announcements.lua  Recruitment.lua  Administration.lua
 ```
+
+All addon files now sit in the single `TerceiraIdadeAtiva/` folder. The TOC file lists paths relative to that folder, and the release workflow reads the TOC from there.
 
 These differ from the suggested structure in two ways:
 
 - `Commands.lua` and `Diagnostics.lua` are separate files, so `Core.lua` stays small.
-- `Validation.lua` is added for Phase 3 schema checks.
+- `Validation.lua` and `Collections.lua` hold the schemas and the write rules; `Services/` holds the logic behind each tab so the UI files only draw.
 
 No external libraries: the client already ships timers, menus, serialisation and settings.
 
@@ -169,6 +173,7 @@ Saved data is written to `C:\Program Files (x86)\World of Warcraft\_forever_\WTF
 | `/tia debug [on\|off]` | Toggle debug messages (saved) |
 | `/tia diag` | Print client and API diagnostics (also saved for the next `/reload`) |
 | `/tia ping` | Send one test addon message to GUILD and wait for the echo (10 s cooldown) |
+| `/tia sync` | Ask online members to compare guild data with you now (30 s cooldown) |
 | `/tia resetpos` | Move the window back to the centre |
 | `/tia version` | Addon version, data schema, client interface |
 | `/tia help` | List commands |
@@ -282,3 +287,180 @@ Permissions here control **what this client shows**. They are not authorization:
 - `luacheck` with `.luacheckrc` (Lua 5.1 standard plus a read-only list of the game globals listed above): 0 warnings, 0 errors. Any other global would be reported.
 - A throw-away smoke harness (Lua 5.1, fake client whose widgets only accept the methods Phase 2 uses and error on any other): loads the TOC file list in order, runs login, opens the window, visits all seven tabs, fires guild roster events, and runs every `/tia` command, in four scenarios (officer, member, unknown permissions, no guild). No errors. Officer-only pages showed the officer view only for officers and the locked view otherwise.
 - **Not verified:** everything that needs the real client: actual layout and text fit, real API return values, tooltips, and class colours.
+
+---
+
+## 12. Phases 3 to 7: data, sync, events, announcements, recruitment, administration
+
+### 12.1 What changed
+
+**Storage and data (Phase 3)**
+
+- SavedVariables schema is now **version 2** (a migration from version 1 runs once and keeps your settings and window position). Guild data lives in "collections": `announcements`, `events`, `registrations`, `professions`, `memberMeta`, `templates`, `recruitmentConfig`, `recruitmentSession` and `guildSettings`.
+- Every record is checked by `Database/Validation.lua` before it is stored, whether it was typed locally or received from someone else: field types and lengths, allowed values (roles, professions, priorities, languages), dates, and escape codes are stripped from text. Bad records are refused with a reason. Nothing fails silently: refusals are counted in Administration and shown in debug mode.
+- Records carry `updatedAt` and `updatedBy`. Deleting writes a small "tombstone" so the deletion also reaches other members; tombstones are forgotten after 30 days.
+- **Members tab:** the guild roster from the game (name, class colour, level, rank, online, zone), search, class/rank/online filters, sorting, and member-entered extras (alts, roles, notes). The columns show **where the data comes from**: the game roster is shown as such, extras are marked as member-entered.
+- **Professions tab:** members enter their own professions (name, skill, speciality, services). The game offers no verified way to read other characters' recipes, so entries are **member-entered**; officers can mark an entry **verified**, which is cleared again whenever the member edits it.
+
+**Sync (Phase 4)**
+
+- `Communication/Protocol.lua`: a small restricted serializer (no loading of code, strict size and depth limits), splitting into 200-byte chunks (at most 24 per message) with reassembly.
+- `Communication/Sync.lua`: members who are online compare short digests (HELLO), list what they have (INV), request what they lack (REQ) and answer with records (DATA). Newest edit wins. Answers are spread out: members wait a random time and listen first, so ten members online do not send ten copies. A send queue with pacing, throttle and "restricted" (combat/instance) handling, a token-bucket limit on what is accepted, de-duplication and loop protection keep traffic low.
+- Sync status is shown in the header and in Administration. **Members who are offline cannot receive updates**; they catch up the next time they are online together with someone who has the data. The UI says so.
+
+**Events and announcements (Phase 5)**
+
+- **Announcements:** officers create, edit and delete; priority (Normal, Important, Urgent), optional expiry date; shown on Overview (urgent first). Members read.
+- **Events:** officers create, edit, cancel, reactivate and delete events (title, activity, location, start date and time, maximum participants, wanted roles, notes). Members sign up with a role (Tank, Healer, DPS, Flex), change role or cancel. The sign-up limit is enforced locally. Officers can remove any registration. Past events are hidden unless you ask for them.
+- Overview shows the latest announcements and the next events from the stored data.
+
+**Recruitment (Phase 6)**
+
+- **Posting to a public channel needs a real click** (section 6.1), so the addon never posts by itself. A "session" is a **reminder scheduler**: at the configured interval it prepares the next template and shows a small prompt window; the officer clicks **Send** (or copies the text from the box in the tab). `autoSendAllowed` is stored but always forced off.
+- Templates in English and Portuguese (two are seeded), enabled/disabled per template, sequential or random rotation, channel picker (channels you have joined, read from the game), interval (10 to 240 minutes), per-hour cap (at most 6), start / pause / resume / stop, status, preview, "Skip".
+- Anti-spam rules apply to every send whatever the synced settings say: minimum 10 minutes between messages, at most 6 per hour, the same text is never sent twice within 2 hours, only enabled templates, only to a channel you have joined, only officers.
+- **One sending officer at a time:** the session is a synced record with an owner and a heartbeat. Other officers see who is running it and cannot start another. A session whose owner stopped sending heartbeats for 5 minutes counts as stale and can be taken over. A session left active when you log out is **paused** at the next login (unless "start automatically after login" is ticked, which only starts the reminders, never a send).
+- The game gives no confirmation that a channel message went out, so the count is "clicks that the game accepted".
+
+**Administration and polish (Phase 7)**
+
+- Administration (officers): sync status and "Sync now", toggle sync on this computer, who counts as an officer for incoming data, the **officer rank limit** (guild master), counts of stored records per collection, rejected records, local data tools, diagnostics, ping.
+- Header sync status is live. Window height is now 660. Tab pages use shared form helpers (`UI/Forms.lua`).
+- New command `/tia sync`.
+- Offline test suite under `tests/` (section 12.8).
+
+### 12.2 Who may change what (enforced for local edits and for received records)
+
+| Data | Who can write | Notes |
+|---|---|---|
+| Announcements, events, templates, recruitment settings and session, guild settings | Officers | Guild settings: the guild master only |
+| Event registration | The member for their own character; officers for anyone | |
+| Professions, member extras | The member for their own character; officers for anyone | The verified flag only comes from an officer |
+
+"Officer" for **received** data is decided from the **local guild roster** by the sender's rank, never from anything inside the message. The order is: the guild master; then the **officer rank limit** the guild master set in Administration; then the game's rank permissions if the game answers; otherwise **assumed: ranks 0 and 1** (the two top ranks). **Please set the officer rank limit in Administration** so the guild does not depend on that assumption. Administration and the Overview notice show which mode is active.
+
+### 12.3 Sync design in one page
+
+- Transport: `C_ChatInfo.SendAddonMessage` with prefix `TIAGH` on `GUILD`. Message text starts with `S1|<id>|<n>|<total>|` followed by a chunk. Messages from other prefixes or other addons are ignored.
+- HELLO about 8 to 14 seconds after login (so the roster is ready) and every 15 minutes; `/tia sync` or **Sync now** at any time (30 s cooldown). Nothing is sent while you are in combat lockdown or restricted; the queue resumes afterwards.
+- **A relay is only as trusted as its rank.** Receivers judge a record by who **sent** it. So a normal member can pass on only what a normal member could have written (their own registrations and professions); officer data (announcements, events, templates, settings) spreads only from **officers' clients that are online**. If no officer is online, a member who logs in gets no officer updates until one is. This is the price of having no signatures.
+- **Not authentication, not encryption.** Anyone with an addon can send fake addon messages; the checks above limit what a message can change, they do not prove who sent it. Do not put secrets in guild data. Officer notes from the roster are never stored or shared.
+- Limits: 200-byte chunks, at most 24 chunks per record, 60-message accept bucket refilling at 10/s, tombstones kept 30 days, collection size caps (for example 3000 registrations).
+- Conflicts: last writer wins by (`updatedAt`, `updatedBy`, `id`). Two people editing the same record while offline: the later edit wins everywhere. Sign-up limits can be exceeded when two members sign up at the same moment while apart; officers can remove registrations.
+
+### 12.4 Files (Phases 3 to 7)
+
+Paths are relative to the `TerceiraIdadeAtiva/` addon folder, except where the row says otherwise.
+
+| File | Status | Purpose |
+|---|---|---|
+| `TerceiraIdadeAtiva.toc` | changed | New file list in dependency order |
+| `Config.lua` | changed | Schema version 2, window size, limits, tab descriptions |
+| `Util.lua` | new | Name normalising and comparing, text cleaning, dates, ids, copy |
+| `Database/Defaults.lua`, `Migrations.lua`, `Storage.lua` | changed | Schema 2 defaults, 1 to 2 migration, seeded templates |
+| `Database/Validation.lua` | new | Schemas and limits for every record type |
+| `Database/Collections.lua` | new | Collection registry: Put/Delete/ApplyRemote, authorization, digests, tombstones |
+| `Roster.lua` | new | Cached guild roster with a first-name fallback |
+| `Permissions.lua` | changed | Officer state for the UI, plus trust of remote senders by rank |
+| `Communication/Protocol.lua` | new | Serializer, chunking, reassembly |
+| `Communication/Sync.lua` | new | Gossip sync, queue, limits, status |
+| `Services/Announcements.lua`, `Events.lua`, `Professions.lua`, `Members.lua`, `GuildSettings.lua`, `Recruitment.lua` | new | Logic behind each tab |
+| `UI/Forms.lua` | new | Edit boxes, dropdown-like pickers, scrolling lists, confirm dialogs |
+| `UI/Header.lua`, `UI/MainWindow.lua`, `UI/Navigation.lua` | changed | Live sync status, refresh on data changes, ticker |
+| `UI/RecruitPrompt.lua` | new | Small "message ready" window with Send |
+| `Modules/*.lua` (all seven) | changed | Real tab content |
+| `Commands.lua`, `Diagnostics.lua` | changed | `/tia sync`; diagnostics ignore sync messages |
+| `tests/` (repository root) | new | Offline test suite and fake client (excluded from the package) |
+| `.luacheckrc`, `.pkgmeta`, `README.md`, `CHANGELOG.md` (repository root) | changed | |
+| `.github/workflows/release.yml` (repository root) | changed | Reads the TOC from `TerceiraIdadeAtiva/` |
+
+### 12.5 Known limits
+
+- Offline members cannot receive updates. They catch up when they log in while someone with the data is online.
+- No authentication or encryption (section 12.3). Trust comes from the sender's rank in your own roster.
+- Until the guild master sets the officer rank limit, the top two ranks are assumed to be officers.
+- Tombstones (deletions) are forgotten after 30 days; a member who was away longer may bring a deleted record back, and an officer can delete it again.
+- An event can end up over capacity when sign-ups race.
+- Recruitment cannot post by itself and cannot confirm that a post appeared.
+- The game roster is the source for names, classes, levels and ranks; everything else is member-entered or officer-entered and is labelled that way.
+- The window is a fixed size; long lists scroll.
+
+### 12.6 Unverified APIs and assumptions (Phases 3 to 7)
+
+Everything from section 3 keeps its status. New or newly load-bearing items, none confirmed on Forever yet:
+
+| Item | Where used | If it fails |
+|---|---|---|
+| `C_ChatInfo.SendChatMessage(text, "CHANNEL", nil, id)` from a button click | Recruitment Send | The game refuses; the addon shows the reason and offers a text box to copy |
+| Format of `sender` in `CHAT_MSG_ADDON` (with or without surname) | Sync trust | A first-name fallback tries to match the roster; if the roster has two members with the same first name it refuses to guess |
+| `C_GuildInfo.GuildControlGetRankFlags(rankOrder)` for ranks other than your own, and flag index 12 meaning "edit officer note" | Officer detection of senders | Falls back to the officer rank limit, then to the two top ranks |
+| `EditBox` created without a template: `SetFontObject`, `SetAutoFocus`, `SetTextInsets`, `SetMultiLine`, `SetMaxLetters`, scripts `OnCursorChanged`, `OnEditFocusGained`, `HighlightText` | All forms | Forms are built in one file (`UI/Forms.lua`); a failure shows an error state in the tab only |
+| `Frame:SetClipsChildren`, `EnableMouseWheel`, script `OnMouseWheel` | Scrolling lists | Lists would not scroll; long lists would be cut |
+| `date()` and `time({...})` with a table | Date formats | Date entry shows an error |
+| `GameTooltip:AddLine`, `Frame:SetAlpha`, `Texture` methods used in Phase 2 | Tooltips, dimming | See section 11.4 |
+| Throttle size of `SendAddonMessage` on `GUILD` | Sync pacing (about 3 messages per second, retried on throttle) | Slower sync; no data loss, queue retries |
+| `GetChannelList()` triples (id, name, disabled) and that public channels have stable names | Recruitment channel picker | Channel picker lists what the game returns |
+| `GetGuildRosterInfo` return order (retail order assumed) | Roster | Wrong columns would show; please check the Members tab against the game's guild window |
+
+### 12.7 In-game test checklist (Phases 3 to 7)
+
+Type `/console scriptErrors 1` first. Note any error text exactly. You need **two characters in the guild, ideally an officer and a normal member, online at the same time** (two accounts or a friend) for the sync items. Mark anything you cannot test.
+
+**A. Basics**
+
+1. [ ] Login: no Lua error and no TIA chat spam. `/tia version` shows schema 2. Your old window position is kept.
+2. [ ] `/tia` opens a taller window; all seven tabs open without errors. `/tia diag`, `/tia ping`, `/tia help` still work; `/tia help` lists `/tia sync`.
+3. [ ] Header shows "Sync: ready" (or "starting" in the first seconds). Hover it.
+
+**B. Members and professions**
+
+4. [ ] **Members:** every guild member is listed with class colour, level, rank, online state. Check a few against the game's own guild window (this tests the roster return order). Search, filter by class/rank/online, sort: no errors. Click a member: details panel.
+5. [ ] Edit your own extras (alts, roles, notes), save, `/reload`: they are still there. A normal member cannot edit someone else's extras.
+6. [ ] **Professions:** add one of your professions with skill, speciality and services; edit it; delete it. Search and filter by profession work. An officer sees **Verify**; a member does not. After a member edits a verified entry, the verified mark disappears.
+
+**C. Announcements**
+
+7. [ ] Officer: **New** announcement with priority and an expiry date; edit; delete. Urgent ones show first. A blank title or a bad date shows a message, not an error.
+8. [ ] Member: sees no create/edit/delete buttons. Within about half a minute of the officer posting (both online) the member sees the announcement. It also shows on Overview.
+9. [ ] An announcement past its expiry date disappears from Overview.
+
+**D. Events**
+
+10. [ ] Officer: create an event 1 hour ahead with 2 participants and roles. Edit it, cancel it (it stays visible as cancelled), reactivate it.
+11. [ ] Member: sees the event; **Sign up** with a role; change role; **Cancel sign-up**. When the event is full, the next member gets "This event is full".
+12. [ ] Officer: remove a registration. Counts per role and "spots left" are correct. Delete the event: it disappears for the member as well.
+13. [ ] Overview shows the next events.
+
+**E. Sync**
+
+14. [ ] With both characters online: everything an officer creates (announcement, event, template) reaches the member; a member's sign-up and professions reach the officer. Status shows "Last data received" in Administration.
+15. [ ] Log the member out, change data as officer, log the member in: after up to a minute the member has the changes. `/tia sync` or **Sync now** speeds it up; pressing it twice within 30 s says to wait.
+16. [ ] Fight a boss, enter a dungeon or battleground and make an edit: the header shows "Sync: paused" while restricted and recovers afterwards. Report what happens.
+17. [ ] Member tries to change officer data through the normal UI: no buttons. (Forging messages needs another addon; not expected to be tested.)
+18. [ ] Administration shows rejected records (should normally be 0). If an officer's data is **rejected**, report the Administration "officer rule" line and the sender's rank.
+
+**F. Recruitment (officer)**
+
+19. [ ] **Recruitment** tab: pick a channel you have joined (for example General or a custom one), check the two seeded templates, preview the next message, set the interval to 10 minutes.
+20. [ ] **Start**: after a few seconds the **ready prompt** appears. Click **Send to channel** (in the tab or in the prompt window): the message appears in the chosen channel. **Please report whether the game allowed it** (this is the key unverified item) and the exact error text if not. Check that the copy box (click it, Ctrl+C) works as the fallback.
+21. [ ] Right after sending, **Send to channel** is refused with a "wait" reason (minimum interval). **Skip**, **Pause**, **Resume**, **Stop** work.
+22. [ ] A second officer sees who is running the session and cannot start another. Stopping the first frees it.
+23. [ ] Log out with a session running and log in again: it is paused, not silently resumed, and nothing is posted without a click.
+24. [ ] A normal member sees the Recruitment tab as locked.
+
+**G. Administration (officer)**
+
+25. [ ] "Your access" and the officer-rule lines make sense. As the **guild master**, set the officer rank limit; a normal member's client then accepts officer data from that rank and above only (report if the rank list matches your guild).
+26. [ ] Toggle sync off and on; counts per collection look plausible; local data tools ask for confirmation before deleting anything.
+
+**H. Polish**
+
+27. [ ] Nothing overlaps or is cut off in any tab; long lists scroll with the mouse wheel; no chat flooding during normal use; `/tia debug on` shows extra lines and `/tia debug off` stops them.
+28. [ ] `/reload`: all data and the window position survive. Check that `WTF\Account\<ACCOUNT>\SavedVariables\TerceiraIdadeAtiva.lua` exists.
+
+### 12.8 Offline checks run
+
+- `luac5.1 -p` on every Lua file: syntax OK under Lua 5.1.
+- `luacheck .` with `.luacheckrc` (Lua 5.1 plus the list of game globals): 0 warnings, 0 errors.
+- `lua5.1 tests/run.lua` (from the repository root): 71 tests, all passing. It runs the real addon files against a fake client and covers: loading and login for officer, member, unknown-permission and no-guild cases; the serializer, chunking and malformed input; validation; the write rules for every collection (including a member claiming officer rank inside a message); last-writer-wins and tombstones; the 1 to 2 migration and corrupted SavedVariables; **sync between several simulated clients** (initial sync, offline catch-up, conflicts, loops, throttling and combat lockdown, answers shared between peers, the officer rank setting, rejection of forged officer data); event, announcement, profession, member and roster services; the recruitment rules (single owner, anti-spam, click requirement, channel checks, login pause); and a smoke test that builds every tab with a strict widget list that errors on any method the addon has not declared. `TIA_TEST_SEED=<n>` sets the random seed (sync timing is random; the sync tests were run with 40 different seeds).
+- **Not verified:** everything that needs the real client: actual layout and text fit, real API return values and formats, the real throttle, taint, and hardware-event sending.

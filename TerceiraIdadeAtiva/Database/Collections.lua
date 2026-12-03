@@ -1,0 +1,441 @@
+local _, ns = ...
+
+-- Registry of every synced collection: where it lives in SavedVariables, how to validate
+-- a record, and WHO may write it. The same rules apply to local edits and to records
+-- received from other members, so the UI can never do more than a peer could.
+--
+-- Conflict handling: last writer wins by (updatedAt, updatedBy, id). Deletions are
+-- tombstones (deleted = true) so they sync like any other change.
+local Util = ns.Util
+local Validation = ns.Validation
+
+local Collections = {}
+ns.Collections = Collections
+
+local TOMBSTONE_DAYS = 30
+
+local defs = {}
+local order = {}
+local listeners = {}
+
+local function norm(name)
+	return Util.NormalizeName(name)
+end
+
+local same = Util.SameCharacter
+
+function Collections.RegistrationId(eventId, character)
+	return ("r:%s:%d"):format(eventId, Util.Hash(norm(character) or ""))
+end
+
+function Collections.ProfessionId(character, profession)
+	return ("p:%d:%s"):format(Util.Hash(norm(character) or ""), profession)
+end
+
+function Collections.MemberMetaId(character)
+	return ("m:%d"):format(Util.Hash(norm(character) or ""))
+end
+
+-- ctx = { sender = name as given, officer = bool, leader = bool, existing = record|nil }
+local function officerOnly(_, ctx)
+	if ctx.officer then
+		return true
+	end
+	return false, "officers only"
+end
+
+local function ownOrOfficer(record, ctx)
+	if ctx.officer then
+		return true
+	end
+	if not same(record.character, ctx.sender) then
+		return false, "not your character"
+	end
+	if ctx.existing and ctx.existing.character and not same(ctx.existing.character, record.character) then
+		return false, "record belongs to someone else"
+	end
+	return true
+end
+
+local function define(def)
+	defs[def.name] = def
+	order[#order + 1] = def.name
+end
+
+define({
+	name = "announcements",
+	container = function(db) return db.announcements end,
+	validate = Validation.Announcement,
+	authorize = officerOnly,
+	max = 150,
+})
+define({
+	name = "events",
+	container = function(db) return db.events end,
+	validate = Validation.Event,
+	authorize = officerOnly,
+	max = 200,
+})
+define({
+	name = "registrations",
+	container = function(db) return db.registrations end,
+	validate = Validation.Registration,
+	authorize = function(record, ctx)
+		if record.id ~= Collections.RegistrationId(record.eventId or "", record.character or "") and not record.deleted then
+			return false, "registration id does not match"
+		end
+		if record.deleted then
+			-- A tombstone carries no character; only the existing owner or an officer may delete.
+			if ctx.officer then
+				return true
+			end
+			if ctx.existing and same(ctx.existing.character, ctx.sender) then
+				return true
+			end
+			return false, "not your registration"
+		end
+		return ownOrOfficer(record, ctx)
+	end,
+	max = 3000,
+})
+define({
+	name = "professions",
+	container = function(db) return db.professions end,
+	validate = Validation.Profession,
+	authorize = function(record, ctx)
+		if record.deleted then
+			if ctx.officer then
+				return true
+			end
+			if ctx.existing and same(ctx.existing.character, ctx.sender) then
+				return true
+			end
+			return false, "not your record"
+		end
+		if record.id ~= Collections.ProfessionId(record.character, record.profession) then
+			return false, "profession id does not match"
+		end
+		-- Only an officer's own message can carry the verified flag.
+		if record.verified and not ctx.officer then
+			record.verified = false
+			record.verifiedBy = ""
+		end
+		return ownOrOfficer(record, ctx)
+	end,
+	max = 1500,
+})
+define({
+	name = "memberMeta",
+	container = function(db) return db.memberMeta end,
+	validate = Validation.MemberMeta,
+	authorize = function(record, ctx)
+		if record.deleted then
+			if ctx.officer or (ctx.existing ~= nil and same(ctx.existing.character, ctx.sender)) then
+				return true
+			end
+			return false, "not your record"
+		end
+		if record.id ~= Collections.MemberMetaId(record.character) then
+			return false, "member id does not match"
+		end
+		return ownOrOfficer(record, ctx)
+	end,
+	max = 1000,
+})
+define({
+	name = "templates",
+	container = function(db) return db.recruitment.templates end,
+	validate = Validation.Template,
+	authorize = officerOnly,
+	max = 40,
+})
+define({
+	name = "recruitmentConfig",
+	container = function(db) return db.shared.recruitmentConfig end,
+	validate = Validation.RecruitmentConfig,
+	authorize = function(record, ctx)
+		if record.id ~= "main" then
+			return false, "bad singleton id"
+		end
+		return officerOnly(record, ctx)
+	end,
+	max = 1,
+})
+define({
+	name = "recruitmentSession",
+	container = function(db) return db.shared.recruitmentSession end,
+	validate = Validation.RecruitmentSession,
+	authorize = function(record, ctx)
+		if record.id ~= "main" then
+			return false, "bad singleton id"
+		end
+		return officerOnly(record, ctx)
+	end,
+	max = 1,
+})
+define({
+	name = "guildSettings",
+	container = function(db) return db.shared.guildSettings end,
+	validate = Validation.GuildSettings,
+	authorize = function(record, ctx)
+		if record.id ~= "main" then
+			return false, "bad singleton id"
+		end
+		if ctx.leader then
+			return true
+		end
+		return false, "guild master only"
+	end,
+	max = 1,
+})
+
+function Collections.Names()
+	return order
+end
+
+function Collections.Get(name)
+	return defs[name]
+end
+
+local function container(name)
+	local def = defs[name]
+	if not (def and ns.db) then
+		return nil
+	end
+	return def.container(ns.db)
+end
+
+-- Newer wins; ties are broken the same way on every client so all converge.
+function Collections.IsNewer(candidate, existing)
+	if not existing then
+		return true
+	end
+	if candidate.updatedAt ~= existing.updatedAt then
+		return candidate.updatedAt > existing.updatedAt
+	end
+	if candidate.updatedBy ~= existing.updatedBy then
+		return candidate.updatedBy > existing.updatedBy
+	end
+	return false
+end
+
+function Collections.Subscribe(fn)
+	listeners[#listeners + 1] = fn
+end
+
+local function notify(name, id, source)
+	for _, fn in ipairs(listeners) do
+		local ok, err = pcall(fn, name, id, source)
+		if not ok then
+			ns.ReportError("collection listener", err)
+		end
+	end
+end
+
+-- Reads -------------------------------------------------------------------------------
+
+function Collections.GetRecord(name, id)
+	local store = container(name)
+	return store and store[id] or nil
+end
+
+-- Live records (no tombstones) as an array, unsorted.
+function Collections.List(name)
+	local out = {}
+	local store = container(name)
+	if store then
+		for _, record in pairs(store) do
+			if not record.deleted then
+				out[#out + 1] = record
+			end
+		end
+	end
+	return out
+end
+
+-- Number of records, tombstones included, and a change-detection hash.
+function Collections.Digest(name)
+	local store = container(name)
+	local count, sum = 0, 0
+	if store then
+		for id, record in pairs(store) do
+			count = count + 1
+			sum = (sum + Util.Hash(id) + (record.updatedAt or 0) % 1000003) % 2147483647
+		end
+	end
+	return ("%d:%d"):format(count, sum)
+end
+
+-- id -> updatedAt for every record (tombstones included).
+function Collections.Inventory(name)
+	local out = {}
+	local store = container(name)
+	if store then
+		for id, record in pairs(store) do
+			out[id] = record.updatedAt or 0
+		end
+	end
+	return out
+end
+
+-- Writes ------------------------------------------------------------------------------
+
+local function countRecords(store)
+	return Util.Count(store)
+end
+
+local function store(name, record, source)
+	local target = container(name)
+	local def = defs[name]
+	if not (target and def) then
+		return false, "storage not ready"
+	end
+	if not target[record.id] and countRecords(target) >= def.max then
+		return false, "collection is full"
+	end
+	target[record.id] = record
+	notify(name, record.id, source)
+	return true
+end
+
+-- Applies a record received from another member. `sender` is the addon-message sender
+-- string; `trust` = { officer = bool, leader = bool } comes from the local roster,
+-- never from the message.
+-- Returns "applied", "stale" or "rejected", plus a reason.
+function Collections.ApplyRemote(name, raw, sender, trust)
+	local def = defs[name]
+	if not def then
+		return "rejected", "unknown collection"
+	end
+	local target = container(name)
+	if not target then
+		return "rejected", "storage not ready"
+	end
+	local record, reason = def.validate(raw, Util.Now())
+	if not record then
+		return "rejected", "invalid: " .. tostring(reason)
+	end
+	local existing = target[record.id]
+	if not Collections.IsNewer(record, existing) then
+		return "stale"
+	end
+	local ok, why = def.authorize(record, {
+		sender = sender,
+		officer = trust.officer == true,
+		leader = trust.leader == true,
+		existing = existing,
+	})
+	if not ok then
+		return "rejected", why or "not allowed"
+	end
+	local stored, storeReason = store(name, record, "remote")
+	if not stored then
+		return "rejected", storeReason
+	end
+	return "applied"
+end
+
+-- Receivers judge a record by who SENDS it, never by who it claims to be from. So a member
+-- may only pass on records that member could have written; everything else stays quiet.
+function Collections.CanRelay(name, record)
+	local def = defs[name]
+	if not (def and ns.db) then
+		return false
+	end
+	local ok = def.authorize(Util.Copy(record), {
+		sender = ns.Roster.PlayerName(),
+		officer = ns.Permissions.IsOfficer(),
+		leader = ns.Permissions.IsLeader(),
+		existing = nil,
+	})
+	return ok == true
+end
+
+-- Local edit. `fields` are the new field values; common fields are stamped here.
+-- Returns the stored record, or nil plus a reason shown to the user.
+function Collections.Put(name, fields)
+	local def = defs[name]
+	local target = container(name)
+	if not (def and target and ns.db) then
+		return nil, "Saved data is not ready."
+	end
+	local existing = target[fields.id]
+	local me = ns.Roster.PlayerName()
+	local now = Util.Now()
+	local candidate = Util.Copy(fields)
+	candidate.updatedAt = existing and math.max(now, (existing.updatedAt or 0) + 1) or now
+	candidate.updatedBy = me
+	local record, reason = def.validate(candidate, now + Validation.LIMITS.clockSkew)
+	if not record then
+		return nil, "Invalid data: " .. tostring(reason)
+	end
+	local ok, why = def.authorize(record, {
+		sender = me,
+		officer = ns.Permissions.IsOfficer(),
+		leader = ns.Permissions.IsLeader(),
+		existing = existing,
+	})
+	if not ok then
+		return nil, why or "You are not allowed to do that."
+	end
+	local stored, storeReason = store(name, record, "local")
+	if not stored then
+		return nil, "Could not save: " .. tostring(storeReason)
+	end
+	if ns.Sync then
+		ns.Sync.Publish(name, record)
+	end
+	return record
+end
+
+-- Local delete: writes a tombstone.
+function Collections.Delete(name, id)
+	local existing = Collections.GetRecord(name, id)
+	if not existing then
+		return nil, "That entry no longer exists."
+	end
+	return Collections.Put(name, { id = id, deleted = true, character = existing.character })
+end
+
+-- Housekeeping ------------------------------------------------------------------------
+
+-- Drops old tombstones. Run at login, never during sync.
+function Collections.PruneTombstones()
+	if not ns.db then
+		return 0
+	end
+	local cutoff = Util.Now() - TOMBSTONE_DAYS * 86400
+	local removed = 0
+	for _, name in ipairs(order) do
+		local target = container(name)
+		if target then
+			for id, record in pairs(target) do
+				if record.deleted and (record.updatedAt or 0) < cutoff then
+					target[id] = nil
+					removed = removed + 1
+				end
+			end
+		end
+	end
+	return removed
+end
+
+-- Removes every synced record from this computer (Administration, with confirmation).
+function Collections.ClearAll()
+	if not ns.db then
+		return
+	end
+	for _, name in ipairs(order) do
+		local target = container(name)
+		if target then
+			for id in pairs(target) do
+				target[id] = nil
+			end
+		end
+		notify(name, nil, "clear")
+	end
+end
+
+ns.On("PLAYER_LOGIN", function()
+	Collections.PruneTombstones()
+end)

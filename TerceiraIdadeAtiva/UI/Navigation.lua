@@ -30,6 +30,11 @@ function Navigation.RegisterModule(key, definition)
 	modules[key] = definition
 end
 
+-- Built page for a tab key, or nil before it was first opened (used by tests).
+function Navigation.GetPage(key)
+	return pages[key]
+end
+
 function Navigation.GetSelected()
 	return selectedKey
 end
@@ -119,6 +124,17 @@ function Navigation.Refresh()
 	local info = findTab(selectedKey)
 	if info then
 		refreshPage(info)
+	end
+end
+
+-- Once per second while the window is open: lets a tab update clocks and countdowns.
+function Navigation.Tick()
+	local module = selectedKey and modules[selectedKey]
+	local page = selectedKey and pages[selectedKey]
+	if module and module.Tick and page and not page.failed then
+		if not ns.SafeCall("ticking the " .. selectedKey .. " tab", module.Tick, page) then
+			failPage(page, "This tab stopped working", "An error was reported in chat. Type /reload to try again.")
+		end
 	end
 end
 

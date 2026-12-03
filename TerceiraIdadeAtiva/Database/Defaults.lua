@@ -13,6 +13,7 @@ function Defaults.Get()
 
 		settings = {
 			debug = false,
+			syncEnabled = true,
 			window = {
 				point = "CENTER",
 				relativePoint = "CENTER",
@@ -33,16 +34,21 @@ function Defaults.Get()
 		professions = {},
 		memberMeta = {},
 
+		-- Synced collections that hold exactly one record, keyed "main".
+		shared = {
+			guildSettings = {},
+			recruitmentConfig = {},
+			recruitmentSession = {},
+		},
+
 		recruitment = {
 			templates = {},
-			config = {
-				-- Automatic sending is off and cannot be turned on until verified (see README).
-				autoSendAllowed = false,
-				autoStartOnLogin = false,
-				channelName = "",
-				intervalMinutes = 15,
-				maxPerHour = 4,
-				rotation = "sequential",
+			-- Local anti-spam memory (never synced): when we last posted and what.
+			state = {
+				sentTimes = {},
+				lastTemplateId = "",
+				lastText = "",
+				lastSentAt = 0,
 			},
 		},
 
@@ -66,6 +72,8 @@ function Defaults.SeedRecruitmentTemplates()
 			name = "Friendly guild (EN)",
 			language = "EN",
 			enabled = true,
+			updatedAt = 0,
+			updatedBy = "default",
 			text = "Looking for a friendly and active guild? Join Terceira Idade Ativa! Casual players welcome. Whisper us for an invite!",
 		},
 		["tpl-pt-1"] = {
@@ -73,8 +81,26 @@ function Defaults.SeedRecruitmentTemplates()
 			name = "Guilda amig\195\161vel (PT)",
 			language = "PT",
 			enabled = true,
+			updatedAt = 0,
+			updatedBy = "default",
 			text = "Procurando uma guilda amig\195\161vel e ativa? Venha fazer parte da Terceira Idade Ativa! "
 				.. "Jogadores casuais s\195\163o bem-vindos!",
 		},
+	}
+end
+
+-- Recruitment settings used until an officer saves their own. Automatic sending stays off:
+-- the client needs a real click for every public-channel message (README section 6.1).
+function Defaults.RecruitmentConfig()
+	return {
+		id = "main",
+		autoSendAllowed = false,
+		autoStartOnLogin = false,
+		channelName = "",
+		intervalMinutes = 15,
+		maxPerHour = 4,
+		rotation = "sequential",
+		updatedAt = 0,
+		updatedBy = "default",
 	}
 end

@@ -1,5 +1,8 @@
 std = "lua51"
 max_line_length = false
+-- Widget script handlers have fixed signatures; unused self/arguments are normal.
+self = false
+unused_args = false
 
 -- Globals this addon writes.
 globals = {
@@ -24,6 +27,11 @@ read_globals = {
 	"GameTooltip",
 	"GetBuildInfo",
 	"GetChannelList",
+	"GetChannelName",
+	"GetGuildRosterInfo",
+	"GetServerTime",
+	"GuildControlGetNumRanks",
+	"GuildControlGetRankName",
 	"GetGuildInfo",
 	"GetNumGuildMembers",
 	"GetTime",
@@ -39,6 +47,7 @@ read_globals = {
 	"UnitNameUnmodified",
 	"WOW_PROJECT_CAMELOT",
 	"WOW_PROJECT_ID",
+	"date",
 	"geterrorhandler",
 	"issecretvalue",
 	"strtrim",

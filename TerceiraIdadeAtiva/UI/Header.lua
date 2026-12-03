@@ -10,20 +10,6 @@ ns.Header = Header
 
 local colors = Theme.colors
 
-local function playerFullName()
-	if NameUtil and NameUtil.GetUnmodifiedUnitFullName then
-		local ok, name = pcall(NameUtil.GetUnmodifiedUnitFullName, "player")
-		if ok and name then
-			return name
-		end
-	end
-	local name, surname = UnitNameUnmodified("player")
-	if surname and surname ~= "" and not ns.IsSecret(surname) then
-		return ns.SafeText(name) .. " " .. surname
-	end
-	return ns.SafeText(name, "Unknown")
-end
-
 function Header.Create(parent)
 	local header = CreateFrame("Frame", nil, parent)
 	header:SetPoint("TOPLEFT", 18, -18)
@@ -56,13 +42,10 @@ function Header.Create(parent)
 	header.Character = Theme.CreateText(header, "GameFontHighlight", colors.text)
 	header.Character:SetPoint("TOPLEFT", header.Guild, "BOTTOMLEFT", 0, -4)
 
-	header.Sync = Components.CreateStatusIndicator(header, "inactive", "Sync: not available yet")
+	header.Sync = Components.CreateStatusIndicator(header, "inactive", "Sync: starting")
 	header.Sync:SetPoint("TOPRIGHT", -30, -4)
 	header.Sync:EnableMouse(true)
-	Components.SetTooltip(header.Sync, "Sync", {
-		"Guild data sharing between members is planned for Phase 4.",
-		"Until then every install only shows what the game reports about the guild.",
-	})
+	Components.SetTooltip(header.Sync, "Sync", "Guild data sharing between members who are online.")
 	header.Sync:SetScript("OnEnter", function(self)
 		Components.ShowTooltip(self)
 	end)
@@ -83,11 +66,34 @@ function Header.Create(parent)
 	return header
 end
 
+local SYNC_LOOK = {
+	idle = { "ok", "Sync: ready", "Shares guild data with members who are online and have the addon." },
+	queued = { "warning", "Sync: sending", "Messages are waiting to be sent." },
+	restricted = { "warning", "Sync: paused", "The game blocks addon messages in combat or instances. Sync resumes afterwards." },
+	off = { "inactive", "Sync: off", "Sync is switched off on this computer. An officer can turn it on in Administration." },
+	noguild = { "inactive", "Sync: no guild", "Join the guild to share data." },
+}
+
+function Header.RefreshSync(header)
+	local status = ns.Sync.GetStatus()
+	local look = SYNC_LOOK[status.state] or SYNC_LOOK.off
+	header.Sync:SetStatus(look[1], look[2])
+	local lines = { look[3] }
+	if status.lastSyncAt > 0 then
+		lines[#lines + 1] = "Last data received " .. ns.Util.FormatRelative(status.lastSyncAt - ns.Util.Now()) .. "."
+	else
+		lines[#lines + 1] = "No data received from other members yet."
+	end
+	lines[#lines + 1] = "Offline members cannot receive updates; they catch up when they next log in."
+	Components.SetTooltip(header.Sync, "Sync", lines)
+end
+
 function Header.Refresh(header)
+	Header.RefreshSync(header)
 	local _, classFile = UnitClass("player")
 	local className = UnitClass("player")
 	local level = UnitLevel("player")
-	local name = Theme.ClassColored(playerFullName(), classFile)
+	local name = Theme.ClassColored(ns.Roster.PlayerName(), classFile)
 
 	local guild = ns.GuildInfo.Get()
 	local rank = guild.rankName and ("  " .. Theme.Gold(guild.rankName)) or ""

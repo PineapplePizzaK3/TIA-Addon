@@ -158,6 +158,9 @@ ns.On("CHAT_MSG_ADDON", function(_, prefix, text, channel, sender)
 		return
 	end
 	local version, kind, id = text:match("^(%d+):(%u+):(%d+)$")
+	if text:sub(1, 3) == "S1|" then
+		return
+	end
 	if not version or kind ~= "PING" then
 		ns.Debug("Ignored addon message on %s from %s.", ns.SafeText(channel), ns.SafeText(sender))
 		return

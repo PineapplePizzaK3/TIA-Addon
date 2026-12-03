@@ -1,0 +1,485 @@
+-- Offline fake of the parts of the WoW client this addon touches.
+--
+-- This is a TEST DOUBLE written from the README compatibility notes, not the real game:
+-- passing tests prove the addon logic, not that Forever behaves this way. Widgets are strict
+-- on purpose: calling a widget method that is not listed in WIDGET_METHODS raises an error,
+-- so a new (unverified) API use cannot slip in unnoticed.
+--
+-- A World holds the shared clock, the guild roster and the "network"; each Client is one
+-- player's game with its own Lua environment, loaded addon files and SavedVariables.
+
+local FakeWoW = {}
+
+local EPOCH = 1750000000
+local START = 1000
+
+-- Widget API -------------------------------------------------------------------------------------
+
+-- Methods that exist and do nothing observable for tests.
+local NOOP_METHODS = [[
+SetPoint ClearAllPoints SetSize SetWidth SetHeight SetFrameStrata SetToplevel SetClampedToScreen
+SetMovable EnableMouse RegisterForDrag StartMoving StopMovingOrSizing SetBackdrop SetBackdropColor
+SetBackdropBorderColor SetTextColor SetJustifyH SetJustifyV SetColorTexture SetAllPoints SetOwner
+AddLine SetFontObject SetAutoFocus SetTextInsets SetMultiLine SetMaxLetters SetClipsChildren
+EnableMouseWheel SetAlpha SetFocus ClearFocus HighlightText SetCursorPosition SetNumeric SetVerticalScroll
+SetScrollChild SetTexture SetVertexColor SetHeightPixels SetFrameLevel SetEnabled SetWordWrap SetMaxLines
+SetNonSpaceWrap SetShown SetPropagateKeyboardInput SetHitRectInsets SetID SetParent SetTexCoord
+]]
+
+local function split(list)
+	local set = {}
+	for word in list:gmatch("%S+") do
+		set[word] = true
+	end
+	return set
+end
+
+local NOOP = split(NOOP_METHODS)
+
+local Frame = {}
+Frame.__index = Frame
+
+local function register(world, widget)
+	world.widgets[#world.widgets + 1] = widget
+end
+
+function Frame:new(world, kind, name, parent)
+	local widget = setmetatable({
+		_world = world, _kind = kind, _name = name, _parent = parent,
+		_shown = true, _text = "", _scripts = {}, _events = {}, _points = 0, _checked = false,
+	}, Frame)
+	register(world, widget)
+	return widget
+end
+
+function Frame:SetText(text) self._text = text == nil and "" or tostring(text) end
+function Frame:GetText() return self._text end
+function Frame:GetNumber() return tonumber(self._text) or 0 end
+function Frame:SetScript(name, fn) self._scripts[name] = fn end
+function Frame:GetScript(name) return self._scripts[name] end
+function Frame:HookScript(name, fn) self._scripts[name] = fn end
+function Frame:Show()
+	local was = self._shown
+	self._shown = true
+	if not was and self._scripts.OnShow then self._scripts.OnShow(self) end
+end
+function Frame:Hide()
+	local was = self._shown
+	self._shown = false
+	if was and self._scripts.OnHide then self._scripts.OnHide(self) end
+end
+function Frame:IsShown() return self._shown end
+function Frame:IsVisible()
+	local f = self
+	while f do
+		if not f._shown then return false end
+		f = f._parent
+	end
+	return true
+end
+function Frame:RegisterEvent(event) self._events[event] = true end
+function Frame:UnregisterEvent(event) self._events[event] = nil end
+function Frame:RegisterForClicks() end
+function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+function Frame:SetPoint() self._points = self._points + 1 end
+function Frame:GetStringWidth() return 6 * #self._text end
+function Frame:GetStringHeight() return 12 end
+function Frame:GetWidth() return self._width or 100 end
+function Frame:GetHeight() return self._height or 20 end
+function Frame:SetWidth(w) self._width = w end
+function Frame:SetHeight(h) self._height = h end
+function Frame:SetSize(w, h) self._width, self._height = w, h end
+function Frame:GetParent() return self._parent end
+function Frame:GetName() return self._name end
+function Frame:GetNumLines() return 1 end
+function Frame:HasFocus() return self._focused == true end
+function Frame:GetVerticalScroll() return self._scroll or 0 end
+function Frame:CreateFontString(_, _, _)
+	return Frame:new(self._world, "FontString", nil, self)
+end
+function Frame:CreateTexture()
+	return Frame:new(self._world, "Texture", nil, self)
+end
+function Frame:SetChecked(value) self._checked = value and true or false end
+function Frame:GetChecked() return self._checked end
+
+-- Simulated user actions used by tests.
+function Frame:Click()
+	if self._scripts.OnClick then self._scripts.OnClick(self, "LeftButton") end
+end
+
+Frame.__index = function(self, key)
+	local method = rawget(Frame, key)
+	if method ~= nil then
+		return method
+	end
+	if NOOP[key] then
+		return function() end
+	end
+	if type(key) == "string" and key:match("^%u") then
+		error("fake client: widget method not in the strict list: " .. key, 2)
+	end
+	return nil
+end
+
+-- World --------------------------------------------------------------------------------------------
+
+local World = {}
+World.__index = World
+
+-- options.ranks: rank names, index 1 = guild master. options.members: { name, rank (0-based), class }
+function FakeWoW.NewWorld(options)
+	options = options or {}
+	local world = setmetatable({
+		now = START,
+		timers = {},
+		clients = {},
+		widgets = {},
+		guildName = options.guildName or "Terceira Idade Ativa",
+		ranks = options.ranks or { "Guild Master", "Officer", "Veteran", "Member", "Initiate" },
+		members = options.members or {},
+		senderFormat = options.senderFormat or "full",
+	}, World)
+	return world
+end
+
+function World:Epoch() return EPOCH + (self.now - START) end
+
+function World:AddMember(name, rank, class)
+	self.members[#self.members + 1] = { name = name, rank = rank, class = class or "MAGE" }
+end
+
+local function runTimer(timer)
+	timer.fn()
+end
+
+-- Advances the virtual clock, firing timers in order.
+function World:Advance(seconds)
+	local target = self.now + seconds
+	local guard = 0
+	while true do
+		local best, bestIndex
+		for index, timer in ipairs(self.timers) do
+			if not timer.cancelled and timer.at <= target and (not best or timer.at < best.at) then
+				best, bestIndex = timer, index
+			end
+		end
+		if not best then
+			break
+		end
+		guard = guard + 1
+		if guard > 200000 then
+			error("fake client: timer loop does not terminate")
+		end
+		self.now = math.max(self.now, best.at)
+		if best.every then
+			best.at = best.at + best.every
+		else
+			table.remove(self.timers, bestIndex)
+		end
+		runTimer(best)
+	end
+	self.now = target
+end
+
+-- Moves the clock forward without replaying every timer in between (days of play time).
+function World:Jump(seconds)
+	self.now = self.now + seconds
+	for _, timer in ipairs(self.timers) do
+		if timer.at < self.now then
+			timer.at = self.now
+		end
+	end
+end
+
+function World:After(seconds, fn)
+	local timer = { at = self.now + seconds, fn = fn }
+	self.timers[#self.timers + 1] = timer
+	return timer
+end
+
+function World:Deliver(sender, prefix, text)
+	for _, client in ipairs(self.clients) do
+		if client.online and client.inGuild then
+			self:After(0.05, function()
+				if client.online then
+					client:Fire("CHAT_MSG_ADDON", prefix, text, "GUILD", client.world:SenderName(sender))
+				end
+			end)
+		end
+	end
+end
+
+function World:SenderName(sender)
+	if self.senderFormat == "first" then
+		return sender.character:match("^(%S+)")
+	end
+	return sender.character
+end
+
+function World:MemberCount()
+	return #self.members
+end
+
+-- Client -------------------------------------------------------------------------------------------------
+
+local Client = {}
+Client.__index = Client
+
+local ENUM_SEND = {
+	Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessageThrottle = 3, InvalidChatType = 4,
+	NotInGroup = 5, TargetRequiresLogin = 6, InvalidChannel = 7, ChannelThrottle = 8, GeneralError = 9,
+	NotInGuild = 10, AddOnMessageLockdown = 11, TargetOffline = 12,
+}
+
+-- options: character ("First Surname"), class, level, inGuild, savedVariables, repoDir,
+--          officerPermission (what the game's own check says), rankFlags (table or nil),
+--          channels ({ {id, name} }), restricted, noOfficerApi
+function World:NewClient(options)
+	options = options or {}
+	local client = setmetatable({
+		world = self,
+		character = options.character or "Tester Surname",
+		class = options.class or "MAGE",
+		level = options.level or 60,
+		inGuild = options.inGuild ~= false,
+		online = true,
+		officerPermission = options.officerPermission,
+		rankFlags = options.rankFlags,
+		noOfficerApi = options.noOfficerApi,
+		channels = options.channels or { { 1, "General" }, { 5, "TIA Recruit" } },
+		restricted = options.restricted or false,
+		sentAddon = {},
+		sentChat = {},
+		chat = {},
+		prefixes = {},
+		repoDir = options.repoDir,
+		widgets = nil,
+	}, Client)
+	self.clients[#self.clients + 1] = client
+	client:_buildEnvironment(options)
+	return client
+end
+
+function Client:MemberEntry()
+	for _, member in ipairs(self.world.members) do
+		if member.name == self.character then
+			return member
+		end
+	end
+	return nil
+end
+
+function Client:Fire(event, ...)
+	for _, widget in ipairs(self.world.widgets) do
+		if widget._client == self and widget._events[event] and widget._scripts.OnEvent then
+			widget._scripts.OnEvent(widget, event, ...)
+		end
+	end
+end
+
+function Client:_buildEnvironment(options)
+	local world, client = self.world, self
+	local env = setmetatable({}, { __index = _G })
+	env._G = env
+	self.env = env
+
+	local function newWidget(kind, name, parent)
+		local widget = Frame:new(world, kind, name, parent)
+		widget._client = client
+		if name then env[name] = widget end
+		return widget
+	end
+	function env.CreateFrame(kind, name, parent)
+		local widget = newWidget(kind, name, parent)
+		if kind == "EditBox" then
+			widget._shown = true
+		end
+		return widget
+	end
+	env.UIParent = newWidget("Frame", "UIParent")
+	env.GameTooltip = newWidget("GameTooltip", "GameTooltip")
+	function env.GameTooltip.SetText() end
+	function env.GameTooltip.Show() end
+	env.UISpecialFrames = {}
+	env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, message) client.chat[#client.chat + 1] = message end }
+	env.SlashCmdList = {}
+	env.RAID_CLASS_COLORS = { MAGE = { colorStr = "ff3fc7eb" }, PRIEST = { colorStr = "ffffffff" }, WARRIOR = { colorStr = "ffc79c6e" } }
+	env.WOW_PROJECT_ID, env.WOW_PROJECT_CAMELOT = 18, 18
+	env.date = os.date
+	env.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+	env.geterrorhandler = function() return function(err) client.errors = (client.errors or 0) + 1; client.lastError = err end end
+	env.issecretvalue = function() return false end
+	env.InCombatLockdown = function() return false end
+	env.GetBuildInfo = function() return "1.60.1", "71091", "Nov 20 2026", 16001 end
+	env.GetTime = function() return world.now end
+	env.time = function(t) if t then return os.time(t) end return world:Epoch() end
+	env.GetServerTime = function() return world:Epoch() end
+	env.C_AddOns = { GetAddOnMetadata = function() return "test" end }
+	env.C_Timer = {
+		After = function(seconds, fn) world:After(seconds, fn) end,
+		NewTicker = function(seconds, fn)
+			local timer = { at = world.now + seconds, every = seconds, fn = fn }
+			world.timers[#world.timers + 1] = timer
+			return { Cancel = function() timer.cancelled = true end }
+		end,
+	}
+	env.UnitClass = function() return client.class:sub(1, 1) .. client.class:sub(2):lower(), client.class end
+	env.UnitLevel = function() return client.level end
+	env.UnitNameUnmodified = function()
+		local first, last = client.character:match("^(%S+)%s*(.*)$")
+		return first, last ~= "" and last or nil
+	end
+	env.NameUtil = { GetUnmodifiedUnitFullName = function() return client.character end }
+
+	env.IsInGuild = function() return client.inGuild end
+	env.GetGuildInfo = function()
+		if not client.inGuild then return nil end
+		local entry = client:MemberEntry()
+		local rank = entry and world.ranks[entry.rank + 1] or "Member"
+		return world.guildName, rank, entry and entry.rank or 3
+	end
+	env.GetNumGuildMembers = function()
+		local online = 0
+		for _, c in ipairs(world.clients) do if c.online then online = online + 1 end end
+		return #world.members, online, online
+	end
+	env.GetGuildRosterInfo = function(index)
+		local member = world.members[index]
+		if not member then return nil end
+		local online = false
+		for _, c in ipairs(world.clients) do
+			if c.character == member.name and c.online then online = true end
+		end
+		return member.name, world.ranks[member.rank + 1], member.rank, member.level or 60, member.class:sub(1, 1) .. member.class:sub(2):lower(),
+			"Zone", "", "", online, 0, member.class, 0, 0, false, false, 0, "guid-" .. index
+	end
+	env.IsGuildLeader = function()
+		local entry = client:MemberEntry()
+		return entry ~= nil and entry.rank == 0
+	end
+	env.GuildControlGetNumRanks = function() return #world.ranks end
+	env.GuildControlGetRankName = function(order) return world.ranks[order] end
+	env.GetChannelList = function()
+		local list = {}
+		for _, channel in ipairs(client.channels) do
+			list[#list + 1], list[#list + 2], list[#list + 3] = channel[1], channel[2], false
+		end
+		return unpack(list)
+	end
+	env.GetChannelName = function(id)
+		for _, channel in ipairs(client.channels) do
+			if channel[1] == id then return id, channel[2] end
+		end
+		return 0, nil
+	end
+
+	local function officerCheck()
+		if client.officerPermission ~= nil then return client.officerPermission end
+		local entry = client:MemberEntry()
+		return entry ~= nil and entry.rank <= 1
+	end
+	env.C_GuildInfo = {
+		GuildRoster = function()
+			world:After(0.1, function() client:Fire("GUILD_ROSTER_UPDATE") end)
+		end,
+	}
+	if not options.noOfficerApi then
+		env.C_GuildInfo.IsGuildOfficer = function() return officerCheck() end
+		env.C_GuildInfo.CanEditOfficerNote = function() return officerCheck() end
+		env.C_GuildInfo.CanViewOfficerNote = function() return officerCheck() end
+	end
+	if options.rankFlags then
+		env.C_GuildInfo.GuildControlGetRankFlags = function(order)
+			return options.rankFlags[order]
+		end
+	end
+
+	env.Enum = { SendAddonMessageResult = ENUM_SEND }
+	env.C_ChatInfo = {
+		RegisterAddonMessagePrefix = function(prefix) client.prefixes[prefix] = true; return 0 end,
+		IsAddonMessagePrefixRegistered = function(prefix) return client.prefixes[prefix] == true end,
+		InChatMessagingLockdown = function() return client.restricted end,
+		AreOutgoingAddonChatMessagesRestricted = function() return client.restricted end,
+		SendAddonMessage = function(prefix, text, channel)
+			if client.restricted then return ENUM_SEND.AddOnMessageLockdown end
+			if not client.prefixes[prefix] then return ENUM_SEND.InvalidPrefix end
+			if #text > 255 then return ENUM_SEND.InvalidMessage end
+			if channel ~= "GUILD" then return ENUM_SEND.InvalidChatType end
+			if not client.inGuild then return ENUM_SEND.NotInGuild end
+			if client.sendHook then
+				local verdict = client.sendHook(text)
+				if verdict ~= nil then return verdict end
+			end
+			client.sentAddon[#client.sentAddon + 1] = { at = world.now, text = text }
+			world:Deliver(client, prefix, text)
+			return ENUM_SEND.Success
+		end,
+		SendChatMessage = function(text, chatType, _, channelId)
+			if client.chatNeedsClick and not client.inClick then
+				error("ADDON_ACTION_FORBIDDEN: SendChatMessage needs a hardware event", 0)
+			end
+			client.sentChat[#client.sentChat + 1] = { at = world.now, text = text, chatType = chatType, channel = channelId }
+		end,
+	}
+
+	env.TerceiraIdadeAtivaDB = options.savedVariables
+end
+
+-- Loads the addon files in TOC order, as the game would.
+function Client:LoadAddon(repoDir)
+	local addonDir = (repoDir or self.repoDir) .. "/TerceiraIdadeAtiva"
+	local ns = {}
+	self.ns = ns
+	for line in io.lines(addonDir .. "/TerceiraIdadeAtiva.toc") do
+		line = line:gsub("\r", "")
+		if not line:match("^#") and line:match("%S") then
+			local path = line:gsub("\\", "/")
+			local chunk = assert(loadfile(addonDir .. "/" .. path))
+			setfenv(chunk, self.env)
+			chunk("TerceiraIdadeAtiva", ns)
+		end
+	end
+	return ns
+end
+
+-- ADDON_LOADED + PLAYER_LOGIN, then the roster answer the real game sends.
+function Client:Login()
+	self.online = true
+	self:Fire("ADDON_LOADED", "TerceiraIdadeAtiva")
+	self:Fire("PLAYER_LOGIN")
+	self.world:Advance(1)
+end
+
+function Client:Logout()
+	self.online = false
+	return self.env.TerceiraIdadeAtivaDB
+end
+
+function Client:Slash(text)
+	self.env.SlashCmdList.TERCEIRAIDADEATIVA(text)
+end
+
+-- Runs fn as a hardware-event click (channels only accept chat from a click).
+function Client:InClick(fn)
+	self.inClick = true
+	local results = { pcall(fn) }
+	self.inClick = false
+	if not results[1] then error(results[2], 0) end
+	return unpack(results, 2)
+end
+
+function Client:ChatErrors()
+	local list = {}
+	for _, line in ipairs(self.chat) do
+		if line:find("Error in", 1, true) then list[#list + 1] = line end
+	end
+	return list
+end
+
+function Client:ChatText()
+	return table.concat(self.chat, "\n")
+end
+
+FakeWoW.ENUM_SEND = ENUM_SEND
+return FakeWoW
