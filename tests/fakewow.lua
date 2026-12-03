@@ -24,6 +24,7 @@ AddLine SetFontObject SetAutoFocus SetTextInsets SetMultiLine SetMaxLetters SetC
 EnableMouseWheel SetAlpha SetFocus ClearFocus HighlightText SetCursorPosition SetNumeric SetVerticalScroll
 SetScrollChild SetTexture SetVertexColor SetHeightPixels SetFrameLevel SetEnabled SetWordWrap SetMaxLines
 SetNonSpaceWrap SetShown SetPropagateKeyboardInput SetHitRectInsets SetID SetParent SetTexCoord
+SetFont
 ]]
 
 local function split(list)
@@ -84,6 +85,7 @@ function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 function Frame:SetPoint() self._points = self._points + 1 end
 function Frame:GetStringWidth() return 6 * #self._text end
 function Frame:GetStringHeight() return 12 end
+function Frame:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
 function Frame:GetWidth() return self._width or 100 end
 function Frame:GetHeight() return self._height or 20 end
 function Frame:SetWidth(w) self._width = w end
@@ -234,7 +236,8 @@ local ENUM_SEND = {
 
 -- options: character ("First Surname"), class, level, inGuild, savedVariables, repoDir,
 --          officerPermission (what the game's own check says), rankFlags (table or nil),
---          channels ({ {id, name} }), restricted, noOfficerApi
+--          channels ({ {id, name} }), restricted, noOfficerApi,
+--          afterFile (function(path, ns) called after each addon file loads)
 function World:NewClient(options)
 	options = options or {}
 	local client = setmetatable({
@@ -254,6 +257,7 @@ function World:NewClient(options)
 		chat = {},
 		prefixes = {},
 		repoDir = options.repoDir,
+		afterFile = options.afterFile,
 		widgets = nil,
 	}, Client)
 	self.clients[#self.clients + 1] = client
@@ -438,6 +442,9 @@ function Client:LoadAddon(repoDir)
 			local chunk = assert(loadfile(addonDir .. "/" .. path))
 			setfenv(chunk, self.env)
 			chunk("TerceiraIdadeAtiva", ns)
+			if self.afterFile then
+				self.afterFile(path, ns)
+			end
 		end
 	end
 	return ns

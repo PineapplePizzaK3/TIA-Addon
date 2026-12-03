@@ -18,7 +18,7 @@ local PRIORITY_COLORS = { Urgent = "ffff5555", Important = "ffffb347", Normal = 
 local function createLines(panel)
 	local lines = {}
 	for index = 1, PANEL_LINES do
-		local line = Theme.CreateText(panel, "GameFontHighlightSmall", Theme.colors.text)
+		local line = Theme.CreateText(panel, Theme.fonts.small, Theme.colors.text)
 		line:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6 - (index - 1) * 18)
 		line:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 		line:SetJustifyH("LEFT")
@@ -27,14 +27,8 @@ local function createLines(panel)
 	return lines
 end
 
-local function createListPanel(page, title, anchor, relativeTo)
+local function createListPanel(page, title)
 	local panel = Components.CreatePanel(page, title)
-	panel:SetSize(417, 150)
-	if relativeTo then
-		panel:SetPoint("LEFT", relativeTo, "RIGHT", CARD_GAP, 0)
-	else
-		panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
-	end
 	panel.Lines = createLines(panel)
 	panel.State = Components.CreateStateMessage(panel, { compact = true })
 	panel.State:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -4)
@@ -43,31 +37,30 @@ local function createListPanel(page, title, anchor, relativeTo)
 end
 
 function Dashboard.Create(page)
-	local heading = Components.CreateModuleHeading(page, "Overview", "Your guild at a glance. Counts come from the game; announcements and events are shared by members.")
+	Components.CreateModuleHeading(page, "Overview", "Your guild at a glance. Counts come from the game; announcements and events are shared by members.")
 
+	page.Stats = CreateFrame("Frame", nil, page)
+	page.Stats:SetHeight(62)
 	page.Cards = {}
 	local previous
 	for _, key in ipairs({ "guild", "members", "online", "rank" }) do
 		local labels = { guild = "Guild", members = "Members", online = "Online now", rank = "Your rank" }
-		local card = Components.CreateStatCard(page, labels[key], CARD_WIDTH)
+		local card = Components.CreateStatCard(page.Stats, labels[key], CARD_WIDTH)
 		if previous then
 			card:SetPoint("LEFT", previous, "RIGHT", CARD_GAP, 0)
 		else
-			card:SetPoint("TOPLEFT", heading.Divider, "BOTTOMLEFT", 0, -10)
+			card:SetPoint("TOPLEFT", page.Stats, "TOPLEFT", 0, 0)
 		end
 		page.Cards[key] = card
 		previous = card
 	end
 
-	page.Announcements = createListPanel(page, "Latest announcements", page.Cards.guild)
-	page.Events = createListPanel(page, "Upcoming events", page.Cards.guild, page.Announcements)
+	page.Announcements = createListPanel(page, "Latest announcements")
+	page.Events = createListPanel(page, "Upcoming events")
 
 	local links = Components.CreatePanel(page, "Quick links")
-	links:SetPoint("TOPLEFT", page.Announcements, "BOTTOMLEFT", 0, -10)
-	links:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-	links:SetHeight(96)
 	local previousButton
-	for _, info in ipairs(ns.Config.TABS) do
+	for _, info in ipairs(ns.Layout.Tabs()) do
 		if info.key ~= "overview" then
 			local key = info.key
 			local button = Components.CreateButton(links, info.label, {
@@ -86,11 +79,18 @@ function Dashboard.Create(page)
 			previousButton = button
 		end
 	end
-	page.Notice = Theme.CreateText(links, "GameFontHighlightSmall", Theme.colors.warning)
+	page.Notice = Theme.CreateText(links, Theme.fonts.small, Theme.colors.warning)
 	page.Notice:SetPoint("BOTTOMLEFT", 12, 8)
 	page.Notice:SetPoint("RIGHT", links, "RIGHT", -12, 0)
 	page.Notice:SetJustifyH("LEFT")
 	page.Links = links
+
+	ns.Layout.Arrange(page, "overview", {
+		stats = page.Stats,
+		announcements = page.Announcements,
+		events = page.Events,
+		links = links,
+	}, Theme.spacing.headingHeight)
 end
 
 local function refreshCards(page)

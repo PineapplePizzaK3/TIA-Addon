@@ -62,7 +62,7 @@ local function createEditor(page, parent)
 	local editor = CreateFrame("Frame", nil, parent)
 	editor:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	editor:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
-	editor.Heading = Theme.CreateText(editor, "GameFontNormal", colors.text)
+	editor.Heading = Theme.CreateText(editor, Theme.fonts.normal, colors.text)
 	editor.Heading:SetPoint("TOPLEFT", 0, 0)
 	editor.Heading:SetPoint("RIGHT", editor, "RIGHT", 0, 0)
 	editor.Heading:SetJustifyH("LEFT")
@@ -137,7 +137,7 @@ local function createDetail(page, parent)
 	detail:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	detail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	detail.Name = Theme.CreateText(detail, "GameFontNormalLarge", colors.text)
+	detail.Name = Theme.CreateText(detail, Theme.fonts.large, colors.text)
 	detail.Name:SetPoint("TOPLEFT", 0, 0)
 	detail.Name:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Name:SetJustifyH("LEFT")
@@ -156,7 +156,7 @@ local function createDetail(page, parent)
 
 	detail.ExtraHeading = Forms.CreateLabel(detail, "MEMBER-ENTERED (not verified by the game)")
 	detail.ExtraHeading:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -10)
-	detail.Extra = Theme.CreateText(detail, "GameFontHighlightSmall", colors.text)
+	detail.Extra = Theme.CreateText(detail, Theme.fonts.small, colors.text)
 	detail.Extra:SetPoint("TOPLEFT", detail.ExtraHeading, "BOTTOMLEFT", 0, -4)
 	detail.Extra:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Extra:SetJustifyH("LEFT")
@@ -165,7 +165,7 @@ local function createDetail(page, parent)
 
 	detail.ProfHeading = Forms.CreateLabel(detail, "PROFESSIONS (member-entered)")
 	detail.ProfHeading:SetPoint("TOPLEFT", detail.Extra, "BOTTOMLEFT", 0, -6)
-	detail.Professions = Theme.CreateText(detail, "GameFontHighlightSmall", colors.text)
+	detail.Professions = Theme.CreateText(detail, Theme.fonts.small, colors.text)
 	detail.Professions:SetPoint("TOPLEFT", detail.ProfHeading, "BOTTOMLEFT", 0, -4)
 	detail.Professions:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Professions:SetJustifyH("LEFT")
@@ -187,13 +187,15 @@ local function createDetail(page, parent)
 	return detail
 end
 
-local function createFilters(page, anchor)
+local function createFilters(page)
 	page.filter = { sort = "name" }
+	local bar = CreateFrame("Frame", nil, page)
+	bar:SetHeight(22)
 	local function changed()
 		Tab.Refresh(page)
 	end
 
-	page.Search = Forms.CreateEditBox(page, {
+	page.Search = Forms.CreateEditBox(bar, {
 		width = 170,
 		hint = "Search name, class, rank",
 		maxLetters = 40,
@@ -202,9 +204,9 @@ local function createFilters(page, anchor)
 			changed()
 		end,
 	})
-	page.Search:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
+	page.Search:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 
-	page.Online = Forms.CreateToggle(page, "Online only", {
+	page.Online = Forms.CreateToggle(bar, "Online only", {
 		onChange = function(checked)
 			page.filter.onlineOnly = checked or nil
 			changed()
@@ -212,7 +214,7 @@ local function createFilters(page, anchor)
 	})
 	page.Online:SetPoint("LEFT", page.Search, "RIGHT", 10, 0)
 
-	page.ClassFilter = Forms.CreateCycle(page, {
+	page.ClassFilter = Forms.CreateCycle(bar, {
 		width = 150,
 		prefix = "Class: ",
 		values = { { value = false, label = "All" } },
@@ -223,7 +225,7 @@ local function createFilters(page, anchor)
 	})
 	page.ClassFilter:SetPoint("LEFT", page.Online, "RIGHT", 10, 0)
 
-	page.RankFilter = Forms.CreateCycle(page, {
+	page.RankFilter = Forms.CreateCycle(bar, {
 		width = 160,
 		prefix = "Rank: ",
 		values = { { value = false, label = "All" } },
@@ -234,7 +236,7 @@ local function createFilters(page, anchor)
 	})
 	page.RankFilter:SetPoint("LEFT", page.ClassFilter, "RIGHT", 6, 0)
 
-	page.Sort = Forms.CreateCycle(page, {
+	page.Sort = Forms.CreateCycle(bar, {
 		width = 140,
 		prefix = "Sort: ",
 		values = SORT_VALUES,
@@ -244,11 +246,12 @@ local function createFilters(page, anchor)
 		end,
 	})
 	page.Sort:SetPoint("LEFT", page.RankFilter, "RIGHT", 6, 0)
+	return bar
 end
 
 function Tab.Create(page)
-	local heading = Components.CreateModuleHeading(page, "Members", "Guild roster from the game, plus extras that members and officers add.")
-	createFilters(page, heading.Divider)
+	Components.CreateModuleHeading(page, "Members", "Guild roster from the game, plus extras that members and officers add.")
+	page.Filters = createFilters(page)
 
 	page.List = Forms.CreateList(page, {
 		{ label = "Name", width = 140 },
@@ -263,14 +266,16 @@ function Tab.Create(page)
 			Tab.Refresh(page)
 		end,
 	})
-	page.List:SetPoint("TOPLEFT", page.Search, "BOTTOMLEFT", 0, -8)
-	page.List:SetWidth(450)
 
 	page.Panel = Components.CreatePanel(page, "Member")
-	page.Panel:SetPoint("TOPLEFT", page.List, "TOPRIGHT", 8, 0)
-	page.Panel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
 	page.Detail = createDetail(page, page.Panel)
 	page.Editor = createEditor(page, page.Panel)
+
+	ns.Layout.Arrange(page, "members", {
+		filters = page.Filters,
+		list = page.List,
+		details = page.Panel,
+	}, Theme.spacing.headingHeight)
 end
 
 local function classValues()

@@ -1,0 +1,159 @@
+local _, ns = ...
+
+-- UI settings: theme tokens, window size, tab order and visibility, and the blocks of each
+-- tab. Edit this file (or export it from the "TIA Guild Hub UI Editor" canvas) and /reload.
+-- Every value is checked by UI/LayoutEngine.lua: a missing or invalid value falls back to the
+-- built-in default and is reported once in chat at login.
+--
+-- Colours are { red, green, blue, alpha } from 0 to 1. textColors are "rrggbb" hex strings
+-- used inside chat-style colour codes. Fonts must be one of GameFontNormalLarge,
+-- GameFontNormal, GameFontHighlight, GameFontHighlightSmall; fontSizes 0 keeps the font's
+-- own size. Block columns: "full" (whole width), "left" or "right". Block height: a number,
+-- "fill" (down to the bottom of the tab) or "auto" (the block's own height). Block width: a
+-- number, or 0 for automatic (the left column width, or up to the right edge).
+ns.LayoutSettings = {
+	version = 1,
+	window = {
+		width = 900,
+		height = 660,
+		showFooter = true,
+	},
+	colors = {
+		background = { 0.06, 0.05, 0.04, 0.96 },
+		panel = { 0.11, 0.09, 0.07, 0.95 },
+		panelInset = { 0.08, 0.065, 0.05, 0.95 },
+		panelBorder = { 0.45, 0.36, 0.2, 1 },
+		gold = { 0.83, 0.69, 0.22, 1 },
+		goldDim = { 0.55, 0.45, 0.18, 1 },
+		text = { 0.92, 0.88, 0.78, 1 },
+		textMuted = { 0.62, 0.58, 0.5, 1 },
+		textDisabled = { 0.45, 0.42, 0.36, 1 },
+		tabIdle = { 0.13, 0.1, 0.08, 1 },
+		tabHover = { 0.2, 0.16, 0.1, 1 },
+		tabSelected = { 0.3, 0.22, 0.1, 1 },
+		rowStripe = { 1, 1, 1, 0.04 },
+		rowHover = { 0.83, 0.69, 0.22, 0.14 },
+		warning = { 1, 0.7, 0.28, 1 },
+	},
+	status = {
+		ok = { 0.35, 0.8, 0.4, 1 },
+		warning = { 1, 0.7, 0.28, 1 },
+		error = { 0.9, 0.3, 0.28, 1 },
+		inactive = { 0.5, 0.48, 0.44, 1 },
+		loading = { 0.95, 0.8, 0.35, 1 },
+		locked = { 0.55, 0.45, 0.18, 1 },
+		empty = { 0.45, 0.42, 0.36, 1 },
+	},
+	textColors = {
+		gold = "d4af37",
+		muted = "9e9480",
+		text = "ebe0c7",
+		warning = "ffb347",
+	},
+	fonts = {
+		large = "GameFontNormalLarge",
+		normal = "GameFontNormal",
+		body = "GameFontHighlight",
+		small = "GameFontHighlightSmall",
+	},
+	fontSizes = {
+		large = 0,
+		normal = 0,
+		body = 0,
+		small = 0,
+	},
+	spacing = {
+		windowPadding = 18,
+		headerHeight = 70,
+		logoSize = 60,
+		headerGap = 8,
+		tabHeight = 26,
+		tabGap = 4,
+		tabMinWidth = 90,
+		tabPadding = 24,
+		contentGap = 8,
+		contentBottom = 44,
+		pageInset = 14,
+		headingHeight = 44,
+		footerX = 20,
+		footerY = 18,
+	},
+	header = {
+		logoText = "TIA",
+	},
+	tabs = {
+		{ key = "overview", label = "Overview", visible = true },
+		{ key = "members", label = "Members", visible = true },
+		{ key = "professions", label = "Professions", visible = true },
+		{ key = "events", label = "Events", visible = true },
+		{ key = "announcements", label = "Announcements", visible = true },
+		{ key = "recruitment", label = "Recruitment", visible = true },
+		{ key = "administration", label = "Administration", visible = true },
+	},
+	pages = {
+		overview = {
+			leftWidth = 417,
+			columnGap = 8,
+			blocks = {
+				{ key = "stats", visible = true, column = "full", gap = 10, height = "auto", width = 0 },
+				{ key = "announcements", visible = true, column = "left", gap = 10, height = 150, width = 0 },
+				{ key = "events", visible = true, column = "right", gap = 10, height = 150, width = 417 },
+				{ key = "links", visible = true, column = "full", gap = 10, height = 96, width = 0 },
+			},
+		},
+		members = {
+			leftWidth = 450,
+			columnGap = 8,
+			blocks = {
+				{ key = "filters", visible = true, column = "full", gap = 10, height = "auto", width = 0 },
+				{ key = "list", visible = true, column = "left", gap = 8, height = "auto", width = 0 },
+				{ key = "details", visible = true, column = "right", gap = 8, height = "fill", width = 0 },
+			},
+		},
+		professions = {
+			leftWidth = 450,
+			columnGap = 8,
+			blocks = {
+				{ key = "filters", visible = true, column = "full", gap = 10, height = "auto", width = 0 },
+				{ key = "list", visible = true, column = "left", gap = 8, height = "auto", width = 0 },
+				{ key = "details", visible = true, column = "right", gap = 8, height = "fill", width = 0 },
+			},
+		},
+		events = {
+			leftWidth = 450,
+			columnGap = 8,
+			blocks = {
+				{ key = "list", visible = true, column = "left", gap = 10, height = "auto", width = 0 },
+				{ key = "details", visible = true, column = "right", gap = 10, height = "fill", width = 0 },
+			},
+		},
+		announcements = {
+			leftWidth = 450,
+			columnGap = 8,
+			blocks = {
+				{ key = "list", visible = true, column = "left", gap = 10, height = "auto", width = 0 },
+				{ key = "details", visible = true, column = "right", gap = 10, height = "fill", width = 0 },
+			},
+		},
+		recruitment = {
+			leftWidth = 410,
+			columnGap = 8,
+			blocks = {
+				{ key = "session", visible = true, column = "left", gap = 0, height = 164, width = 0 },
+				{ key = "message", visible = true, column = "left", gap = 8, height = "fill", width = 0 },
+				{ key = "settings", visible = true, column = "right", gap = 0, height = 142, width = 0 },
+				{ key = "templates", visible = true, column = "right", gap = 8, height = "fill", width = 0 },
+			},
+		},
+		administration = {
+			leftWidth = 410,
+			columnGap = 8,
+			blocks = {
+				{ key = "sync", visible = true, column = "left", gap = 0, height = 190, width = 0 },
+				{ key = "officerRank", visible = true, column = "left", gap = 8, height = "fill", width = 0 },
+				{ key = "peers", visible = true, column = "right", gap = 0, height = 168, width = 0 },
+				{ key = "tools", visible = true, column = "right", gap = 8, height = "fill", width = 0 },
+			},
+		},
+	},
+}

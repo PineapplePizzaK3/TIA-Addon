@@ -114,12 +114,12 @@ local function createDetail(page, parent)
 	detail:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
 	detail:SetHeight(130)
 
-	detail.Title = Theme.CreateText(detail, "GameFontNormalLarge", colors.text)
+	detail.Title = Theme.CreateText(detail, Theme.fonts.large, colors.text)
 	detail.Title:SetPoint("TOPLEFT", 0, 0)
 	detail.Title:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Title:SetJustifyH("LEFT")
 
-	detail.Info = Theme.CreateText(detail, "GameFontHighlightSmall", colors.text)
+	detail.Info = Theme.CreateText(detail, Theme.fonts.small, colors.text)
 	detail.Info:SetPoint("TOPLEFT", detail.Title, "BOTTOMLEFT", 0, -6)
 	detail.Info:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Info:SetJustifyH("LEFT")
@@ -160,8 +160,10 @@ local function createDetail(page, parent)
 end
 
 function Tab.Create(page)
-	local heading = Components.CreateModuleHeading(page, "Professions", "Who can craft what. Typed in by members; officers can verify entries.")
+	Components.CreateModuleHeading(page, "Professions", "Who can craft what. Typed in by members; officers can verify entries.")
 	page.filter = {}
+	page.Filters = CreateFrame("Frame", nil, page)
+	page.Filters:SetHeight(24)
 	local function changed()
 		Tab.Refresh(page)
 	end
@@ -170,7 +172,7 @@ function Tab.Create(page)
 	for _, name in ipairs(ns.Config.PROFESSIONS) do
 		values[#values + 1] = { value = name, label = name }
 	end
-	page.ProfessionFilter = Forms.CreateCycle(page, {
+	page.ProfessionFilter = Forms.CreateCycle(page.Filters, {
 		width = 170,
 		prefix = "Show: ",
 		values = values,
@@ -179,9 +181,9 @@ function Tab.Create(page)
 			changed()
 		end,
 	})
-	page.ProfessionFilter:SetPoint("TOPLEFT", heading.Divider, "BOTTOMLEFT", 0, -10)
+	page.ProfessionFilter:SetPoint("TOPLEFT", page.Filters, "TOPLEFT", 0, 0)
 
-	page.Search = Forms.CreateEditBox(page, {
+	page.Search = Forms.CreateEditBox(page.Filters, {
 		width = 150,
 		hint = "Search",
 		maxLetters = 40,
@@ -192,7 +194,7 @@ function Tab.Create(page)
 	})
 	page.Search:SetPoint("LEFT", page.ProfessionFilter, "RIGHT", 8, 0)
 
-	page.Verified = Forms.CreateToggle(page, "Verified only", {
+	page.Verified = Forms.CreateToggle(page.Filters, "Verified only", {
 		onChange = function(checked)
 			page.filter.verifiedOnly = checked or nil
 			changed()
@@ -211,16 +213,18 @@ function Tab.Create(page)
 			Tab.Refresh(page)
 		end,
 	})
-	page.List:SetPoint("TOPLEFT", page.ProfessionFilter, "BOTTOMLEFT", 0, -8)
-	page.List:SetWidth(450)
 	page.List:SetEmptyState("empty", "No professions entered", "Members add their own below, on the right.")
 
 	page.Panel = Components.CreatePanel(page, "Entry")
-	page.Panel:SetPoint("TOPLEFT", page.List, "TOPRIGHT", 8, 0)
-	page.Panel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
 	page.Detail = createDetail(page, page.Panel)
 	page.Mine = createMine(page, page.Panel, page.Detail)
 	loadMine(page)
+
+	ns.Layout.Arrange(page, "professions", {
+		filters = page.Filters,
+		list = page.List,
+		details = page.Panel,
+	}, Theme.spacing.headingHeight)
 end
 
 function Tab.Refresh(page)

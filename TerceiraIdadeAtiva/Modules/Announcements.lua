@@ -69,7 +69,7 @@ local function createEditor(page, parent)
 	editor:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	editor:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	editor.Heading = Theme.CreateText(editor, "GameFontNormal", colors.text)
+	editor.Heading = Theme.CreateText(editor, Theme.fonts.normal, colors.text)
 	editor.Heading:SetPoint("TOPLEFT", 0, 0)
 
 	local titleLabel = Forms.CreateLabel(editor, "Title")
@@ -121,17 +121,17 @@ local function createDetail(page, parent)
 	detail:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	detail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	detail.Title = Theme.CreateText(detail, "GameFontNormalLarge", colors.text)
+	detail.Title = Theme.CreateText(detail, Theme.fonts.large, colors.text)
 	detail.Title:SetPoint("TOPLEFT", 0, 0)
 	detail.Title:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Title:SetJustifyH("LEFT")
 
-	detail.Meta = Theme.CreateText(detail, "GameFontHighlightSmall", colors.textMuted)
+	detail.Meta = Theme.CreateText(detail, Theme.fonts.small, colors.textMuted)
 	detail.Meta:SetPoint("TOPLEFT", detail.Title, "BOTTOMLEFT", 0, -6)
 	detail.Meta:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Meta:SetJustifyH("LEFT")
 
-	detail.Message = Theme.CreateText(detail, "GameFontHighlight", colors.text)
+	detail.Message = Theme.CreateText(detail, Theme.fonts.body, colors.text)
 	detail.Message:SetPoint("TOPLEFT", detail.Meta, "BOTTOMLEFT", 0, -12)
 	detail.Message:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Message:SetJustifyH("LEFT")
@@ -175,7 +175,7 @@ local function createDetail(page, parent)
 end
 
 function Tab.Create(page)
-	local heading = Components.CreateModuleHeading(page, "Announcements", "News from the guild officers. Only officers can post; everyone can read.")
+	Components.CreateModuleHeading(page, "Announcements", "News from the guild officers. Only officers can post; everyone can read.")
 
 	page.List = Forms.CreateList(page, {
 		{ label = "Priority", width = 76 },
@@ -189,15 +189,16 @@ function Tab.Create(page)
 			Tab.Refresh(page)
 		end,
 	})
-	page.List:SetPoint("TOPLEFT", heading.Divider, "BOTTOMLEFT", 0, -10)
-	page.List:SetWidth(450)
 	page.List:SetEmptyState("empty", "No announcements", "None posted yet, or none has reached this computer.")
 
 	page.Panel = Components.CreatePanel(page, "Announcement")
-	page.Panel:SetPoint("TOPLEFT", page.List, "TOPRIGHT", 8, 0)
-	page.Panel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
 	page.Detail = createDetail(page, page.Panel)
 	page.Editor = createEditor(page, page.Panel)
+
+	ns.Layout.Arrange(page, "announcements", {
+		list = page.List,
+		details = page.Panel,
+	}, Theme.spacing.headingHeight)
 end
 
 function Tab.Refresh(page)

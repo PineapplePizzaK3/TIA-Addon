@@ -33,7 +33,7 @@ function Forms.CreateEditBox(parent, options)
 	end
 
 	local edit = CreateFrame("EditBox", nil, field)
-	edit:SetFontObject("GameFontHighlight")
+	edit:SetFontObject(Theme.fonts.body)
 	edit:SetAutoFocus(false)
 	edit:SetTextInsets(6, 6, 4, 4)
 	if options.maxLetters then
@@ -49,7 +49,7 @@ function Forms.CreateEditBox(parent, options)
 		edit:SetPoint("BOTTOMRIGHT", field, "BOTTOMRIGHT", 0, 0)
 	end
 
-	field.Hint = Theme.CreateText(field, "GameFontHighlightSmall", colors.textDisabled)
+	field.Hint = Theme.CreateText(field, Theme.fonts.small, colors.textDisabled)
 	field.Hint:SetPoint("TOPLEFT", 8, -5)
 	field.Hint:SetText(options.hint or "")
 
@@ -219,7 +219,7 @@ function Forms.CreateToggle(parent, label, options)
 	toggle.Fill:SetPoint("BOTTOMRIGHT", -4, 4)
 	toggle.Fill:Hide()
 
-	toggle.Label = Theme.CreateText(toggle, "GameFontHighlightSmall", colors.text)
+	toggle.Label = Theme.CreateText(toggle, Theme.fonts.small, colors.text)
 	toggle.Label:SetPoint("LEFT", toggle.Box, "RIGHT", 6, 0)
 	toggle.Label:SetText(label)
 	toggle:SetWidth(26 + (toggle.Label:GetStringWidth() or 80))
@@ -296,7 +296,7 @@ end
 
 -- One line of feedback text ("Saved.", an error, ...). kind: ok | error | muted
 function Forms.CreateFeedback(parent)
-	local line = Theme.CreateText(parent, "GameFontHighlightSmall", colors.textMuted)
+	local line = Theme.CreateText(parent, Theme.fonts.small, colors.textMuted)
 	line:SetJustifyH("LEFT")
 	function line:Set(kind, text)
 		local color = colors.textMuted
@@ -313,7 +313,7 @@ end
 
 -- Label above a field: returns the font string.
 function Forms.CreateLabel(parent, text)
-	local label = Theme.CreateText(parent, "GameFontHighlightSmall", colors.textMuted)
+	local label = Theme.CreateText(parent, Theme.fonts.small, colors.textMuted)
 	label:SetJustifyH("LEFT")
 	label:SetText(text)
 	return label
@@ -339,7 +339,7 @@ function Forms.CreateList(parent, columns, options)
 		local cells = {}
 		local x = 6
 		for index, column in ipairs(columns) do
-			local cell = Theme.CreateText(row, "GameFontHighlightSmall", colors.text)
+			local cell = Theme.CreateText(row, Theme.fonts.small, colors.text)
 			cell:SetJustifyH(column.justify or "LEFT")
 			cell:SetPoint("LEFT", row, "LEFT", x, 0)
 			if index == #columns then
@@ -406,7 +406,7 @@ function Forms.CreateList(parent, columns, options)
 		return row
 	end
 
-	list.Footer = Theme.CreateText(list, "GameFontHighlightSmall", colors.textMuted)
+	list.Footer = Theme.CreateText(list, Theme.fonts.small, colors.textMuted)
 	list.Footer:SetPoint("BOTTOMLEFT", 6, 2)
 
 	local function render()

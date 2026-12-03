@@ -1,5 +1,9 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (configurable UI layout)
+
+- New `UI/Layout.lua` settings file: theme colours, text colours, fonts and sizes, spacing, window size, tab order/labels/visibility and the blocks of each tab. `UI/LayoutEngine.lua` validates it over built-in defaults and arranges the blocks. The shipped file keeps the layout unchanged.
+
 ## Unreleased (Phases 3 to 7)
 
 Guild data, sync, events, announcements, recruitment helper and administration. Not yet tested in game.
