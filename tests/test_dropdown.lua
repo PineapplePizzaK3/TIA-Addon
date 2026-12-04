@@ -47,6 +47,7 @@ T.test("dropdown: no control cycles on click any more", function()
 		client.ns.Navigation.Show(tab.key)
 		client.world:Advance(2)
 	end
+	client.ns.Navigation.Show("settings")
 	for key, names in pairs(expected) do
 		local page = client.ns.Navigation.GetPage(key)
 		for _, name in ipairs(names) do

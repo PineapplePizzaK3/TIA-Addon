@@ -15,14 +15,36 @@ local PANEL_LINES = 5
 
 local PRIORITY_COLORS = { Urgent = "ffff5555", Important = "ffffb347", Normal = Theme.textHex }
 
+-- One line of a panel: single line, cut with "...", and the full text in a tooltip. `line:SetText`
+-- takes the same arguments as a font string.
+local function createLine(panel, index)
+	local line = CreateFrame("Button", nil, panel)
+	line:SetHeight(16)
+	line:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6 - (index - 1) * 18)
+	line:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+	line.Text = Theme.SingleLine(Theme.CreateText(line, Theme.fonts.small, Theme.colors.text))
+	line.Text:SetPoint("LEFT", 0, 0)
+	line.Text:SetPoint("RIGHT", 0, 0)
+	line.Text:SetJustifyH("LEFT")
+	line:SetScript("OnEnter", function(self)
+		Components.ShowTooltip(self, "ANCHOR_CURSOR")
+	end)
+	line:SetScript("OnLeave", Components.HideTooltip)
+	function line:SetText(text)
+		self.Text:SetText(text)
+		if text and text ~= "" then
+			Components.SetTooltip(self, text)
+		else
+			self.tooltipTitle = nil
+		end
+	end
+	return line
+end
+
 local function createLines(panel)
 	local lines = {}
 	for index = 1, PANEL_LINES do
-		local line = Theme.CreateText(panel, Theme.fonts.small, Theme.colors.text)
-		line:SetPoint("TOPLEFT", panel.Divider, "BOTTOMLEFT", 0, -6 - (index - 1) * 18)
-		line:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
-		line:SetJustifyH("LEFT")
-		lines[index] = line
+		lines[index] = createLine(panel, index)
 	end
 	return lines
 end
@@ -58,38 +80,20 @@ function Dashboard.Create(page)
 	page.Announcements = createListPanel(page, "Latest announcements")
 	page.Events = createListPanel(page, "Upcoming events")
 
-	local links = Components.CreatePanel(page, "Quick links")
-	local previousButton
-	for _, info in ipairs(ns.Layout.Tabs()) do
-		if info.key ~= "overview" then
-			local key = info.key
-			local button = Components.CreateButton(links, info.label, {
-				width = 104,
-				tooltip = info.label,
-				tooltipLines = info.description,
-				onClick = function()
-					ns.Navigation.Show(key)
-				end,
-			})
-			if previousButton then
-				button:SetPoint("LEFT", previousButton, "RIGHT", 6, 0)
-			else
-				button:SetPoint("TOPLEFT", links.Divider, "BOTTOMLEFT", 0, -8)
-			end
-			previousButton = button
-		end
-	end
-	page.Notice = Theme.CreateText(links, Theme.fonts.small, Theme.colors.warning)
-	page.Notice:SetPoint("BOTTOMLEFT", 12, 8)
-	page.Notice:SetPoint("RIGHT", links, "RIGHT", -12, 0)
+	-- Trust and sync warnings (see trustNotice). Empty when there is nothing to warn about.
+	local notice = Components.CreatePanel(page, "Notices")
+	page.Notice = Theme.LimitLines(Theme.CreateText(notice, Theme.fonts.small, Theme.colors.warning), 2)
+	page.Notice:SetPoint("TOPLEFT", notice.Divider, "BOTTOMLEFT", 0, -6)
+	page.Notice:SetPoint("RIGHT", notice, "RIGHT", -12, 0)
 	page.Notice:SetJustifyH("LEFT")
-	page.Links = links
+	page.Notice:SetJustifyV("TOP")
+	page.NoticePanel = notice
 
 	ns.Layout.Arrange(page, "overview", {
 		stats = page.Stats,
 		announcements = page.Announcements,
 		events = page.Events,
-		links = links,
+		notice = notice,
 	}, Theme.spacing.headingHeight)
 end
 
@@ -149,7 +153,7 @@ local function refreshEvents(panel)
 			local counts = ns.Events.Counts(item.id)
 			local capacity = item.maxParticipants > 0 and ("%d/%d"):format(counts.total, item.maxParticipants) or tostring(counts.total)
 			local status = item.status == "cancelled" and "|cffff5555CANCELLED|r " or ""
-			line:SetText(("%s%s%s  %s"):format(status, Theme.Gold(Util.FormatDateTime(item.startsAt)), "  " .. item.title, Theme.Muted(capacity .. " signed up")))
+			line:SetText(("%s%s%s  %s"):format(status, Theme.Accent(Util.FormatDateTime(item.startsAt)), "  " .. item.title, Theme.Muted(capacity .. " signed up")))
 		else
 			line:SetText("")
 		end
@@ -183,7 +187,14 @@ function Dashboard.Refresh(page)
 	refreshCards(page)
 	refreshAnnouncements(page.Announcements)
 	refreshEvents(page.Events)
-	page.Notice:SetText(trustNotice())
+	local notice = trustNotice()
+	page.Notice:SetText(notice)
+	if notice == "" then
+		page.Notice:SetText(Theme.Muted("Nothing to report."))
+		Theme.SetTextColor(page.Notice, Theme.colors.textMuted)
+	else
+		Theme.SetTextColor(page.Notice, Theme.colors.warning)
+	end
 end
 
 ns.Navigation.RegisterModule("overview", Dashboard)

@@ -18,37 +18,45 @@ ns.LayoutSettings = {
 		height = 660,
 		showFooter = true,
 	},
+	-- Squared flat look. style.borderSize: thickness in pixels (1 to 4) of every border; all
+	-- frames use the same square corners and a flat backdrop. The black palette lives in `colors`:
+	-- backgrounds (background, panel, panelInset, dropdownList), borders (panelBorder), the single
+	-- accent used for headings, hover, selection and focus (accent, accentDim), text levels, and
+	-- the idle, hover and selected states of buttons and tabs.
+	style = {
+		borderSize = 1,
+	},
 	colors = {
-		background = { 0.06, 0.05, 0.04, 0.96 },
-		panel = { 0.11, 0.09, 0.07, 0.95 },
-		panelInset = { 0.08, 0.065, 0.05, 0.95 },
-		panelBorder = { 0.45, 0.36, 0.2, 1 },
-		gold = { 0.83, 0.69, 0.22, 1 },
-		goldDim = { 0.55, 0.45, 0.18, 1 },
-		text = { 0.92, 0.88, 0.78, 1 },
-		textMuted = { 0.62, 0.58, 0.5, 1 },
-		textDisabled = { 0.45, 0.42, 0.36, 1 },
-		tabIdle = { 0.13, 0.1, 0.08, 1 },
-		tabHover = { 0.2, 0.16, 0.1, 1 },
-		tabSelected = { 0.3, 0.22, 0.1, 1 },
-		rowStripe = { 1, 1, 1, 0.04 },
-		rowHover = { 0.83, 0.69, 0.22, 0.14 },
+		background = { 0.02, 0.02, 0.02, 0.98 },
+		panel = { 0.045, 0.045, 0.045, 0.98 },
+		panelInset = { 0.01, 0.01, 0.01, 1 },
+		panelBorder = { 0.2, 0.2, 0.2, 1 },
+		accent = { 0.78, 0.64, 0.28, 1 },
+		accentDim = { 0.4, 0.33, 0.15, 1 },
+		text = { 0.9, 0.9, 0.9, 1 },
+		textMuted = { 0.6, 0.6, 0.6, 1 },
+		textDisabled = { 0.38, 0.38, 0.38, 1 },
+		tabIdle = { 0.07, 0.07, 0.07, 1 },
+		tabHover = { 0.13, 0.13, 0.13, 1 },
+		tabSelected = { 0.11, 0.095, 0.05, 1 },
+		rowStripe = { 1, 1, 1, 0.03 },
+		rowHover = { 0.78, 0.64, 0.28, 0.12 },
 		warning = { 1, 0.7, 0.28, 1 },
-		dropdownList = { 0.07, 0.058, 0.045, 0.98 },
+		dropdownList = { 0.03, 0.03, 0.03, 0.99 },
 	},
 	status = {
 		ok = { 0.35, 0.8, 0.4, 1 },
 		warning = { 1, 0.7, 0.28, 1 },
 		error = { 0.9, 0.3, 0.28, 1 },
-		inactive = { 0.5, 0.48, 0.44, 1 },
+		inactive = { 0.5, 0.5, 0.5, 1 },
 		loading = { 0.95, 0.8, 0.35, 1 },
-		locked = { 0.55, 0.45, 0.18, 1 },
-		empty = { 0.45, 0.42, 0.36, 1 },
+		locked = { 0.4, 0.33, 0.15, 1 },
+		empty = { 0.38, 0.38, 0.38, 1 },
 	},
 	textColors = {
-		gold = "d4af37",
-		muted = "9e9480",
-		text = "ebe0c7",
+		accent = "c7a347",
+		muted = "999999",
+		text = "e6e6e6",
 		warning = "ffb347",
 	},
 	fonts = {
@@ -78,9 +86,17 @@ ns.LayoutSettings = {
 		headingHeight = 44,
 		footerX = 20,
 		footerY = 18,
+		headerButtonSize = 22,
+		headerButtonGap = 4,
+		windowButtonInset = 6,
 	},
+	-- Header: logoText is the placeholder crest. settingsIcon is the texture of the Settings
+	-- button in the window header, next to the close button (a gear; the client's own
+	-- Interface\WorldMap\GEAR_64GREY). If the client cannot load it, the button falls back to an
+	-- atlas and then to a drawn gear (see README).
 	header = {
 		logoText = "TIA",
+		settingsIcon = "Interface\\WorldMap\\GEAR_64GREY",
 	},
 	-- Dropdown buttons (UI/Dropdown.lua): the list that opens under a button. rowHeight and
 	-- padding are pixels, maxRows is how many rows show before the list scrolls, minWidth is the
@@ -124,11 +140,14 @@ ns.LayoutSettings = {
 	-- button centre; fallbackRadius: distance used when the game does not report the minimap size.
 	-- icon: texture path (keep it equal to `## IconTexture` in the .toc, which cannot read this
 	-- file); iconTrim: share of the icon cropped from each edge to hide its built-in border.
-	-- strata and frameLevel decide what the button is drawn above. Colours as above.
+	-- strata and frameLevel decide what the button is drawn above. iconColor tints the icon
+	-- (black by default) and iconDesaturate removes its own colours first; the button is square,
+	-- and backgroundColor / borderColor are light so a black icon stays visible. The addon list
+	-- entry uses the .toc icon, which cannot be tinted. Colours as above.
 	minimap = {
 		size = 32,
 		iconSize = 22,
-		borderWidth = 2,
+		borderWidth = 1,
 		defaultAngle = 225,
 		radiusOffset = 5,
 		fallbackRadius = 105,
@@ -136,9 +155,11 @@ ns.LayoutSettings = {
 		frameLevel = 8,
 		icon = "Interface\\Icons\\ACHIEVEMENT_GUILDPERK_MOBILEBANKING",
 		iconTrim = 0.08,
-		borderColor = { 0.55, 0.45, 0.18, 1 },
-		backgroundColor = { 0.06, 0.05, 0.04, 1 },
-		highlightColor = { 1, 1, 1, 0.25 },
+		iconColor = { 0, 0, 0, 1 },
+		iconDesaturate = true,
+		borderColor = { 0.3, 0.3, 0.3, 1 },
+		backgroundColor = { 0.85, 0.85, 0.85, 1 },
+		highlightColor = { 1, 1, 1, 0.35 },
 	},
 	tabs = {
 		{ key = "overview", label = "Overview", visible = true },
@@ -148,7 +169,6 @@ ns.LayoutSettings = {
 		{ key = "announcements", label = "Announcements", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
-		{ key = "settings", label = "Settings", visible = true },
 	},
 	pages = {
 		overview = {
@@ -157,8 +177,8 @@ ns.LayoutSettings = {
 			blocks = {
 				{ key = "stats", visible = true, column = "full", gap = 10, height = "auto", width = 0 },
 				{ key = "announcements", visible = true, column = "left", gap = 10, height = 150, width = 0 },
-				{ key = "events", visible = true, column = "right", gap = 10, height = 150, width = 417 },
-				{ key = "links", visible = true, column = "full", gap = 10, height = 96, width = 0 },
+				{ key = "events", visible = true, column = "right", gap = 10, height = 150, width = 0 },
+				{ key = "notice", visible = true, column = "full", gap = 10, height = 60, width = 0 },
 			},
 		},
 		members = {

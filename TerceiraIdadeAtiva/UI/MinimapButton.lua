@@ -4,11 +4,11 @@ local _, ns = ...
 --  1. The addon compartment entry (the minimap list of addons). It comes from the TOC lines
 --     IconTexture and AddonCompartmentFunc* and calls the three global functions at the end of
 --     this file. Blizzard registers it once at PLAYER_ENTERING_WORLD (README section 15).
---  2. A round button on the minimap, built here without libraries. Left click toggles the
---     window, right click opens the Settings tab, dragging moves it around the minimap.
+--  2. A square flat button on the minimap, built here without libraries. Left click toggles the
+--     window, right click opens the Settings page, dragging moves it around the minimap.
 -- Size, border, icon, default angle and distance come from the `minimap` section of
 -- UI/Layout.lua; hidden state and angle are saved in ns.db.settings.minimap (Services/MinimapIcon.lua).
--- Every game call is guarded: a missing Minimap frame or mask only means the button is not shown.
+-- Every game call is guarded: a missing Minimap frame only means the button is not shown.
 local Config = ns.Config
 local Theme = ns.Theme
 local MinimapIcon = ns.MinimapIcon
@@ -35,7 +35,7 @@ local function showTooltip(owner, anchor)
 	GameTooltip:AddLine("Version " .. tostring(ns.version), colors.textMuted[1], colors.textMuted[2], colors.textMuted[3], true)
 	for _, line in ipairs({
 		"Left-click: open or close the window.",
-		"Right-click: open the Settings tab.",
+		"Right-click: open the Settings page.",
 	}) do
 		GameTooltip:AddLine(line, colors.text[1], colors.text[2], colors.text[3], true)
 	end
@@ -117,11 +117,17 @@ end
 
 -- Building ----------------------------------------------------------------------------------------------
 
--- Texture:SetMask with Blizzard's circle mask makes a texture round. If the game refuses it the
--- button stays square but works.
-local function round(texture)
-	if not pcall(texture.SetMask, texture, Config.MINIMAP.CIRCLE_MASK) then
-		ns.Debug("Minimap button: the round mask could not be applied.")
+-- Icon colour: removes the icon's own colours (Texture:SetDesaturated, used by Blizzard_Communities)
+-- and tints what is left with the iconColor token (black by default). Both calls are guarded.
+local function tintIcon(texture, layout)
+	if layout.iconDesaturate and texture.SetDesaturated then
+		if not pcall(texture.SetDesaturated, texture, true) then
+			ns.Debug("Minimap button: the icon could not be desaturated.")
+		end
+	end
+	local tint = layout.iconColor
+	if not pcall(texture.SetVertexColor, texture, tint[1], tint[2], tint[3], tint[4]) then
+		ns.Debug("Minimap button: the icon colour could not be applied.")
 	end
 end
 
@@ -140,27 +146,24 @@ local function build()
 	frame.Ring:SetAllPoints()
 	local ring = layout.borderColor
 	frame.Ring:SetColorTexture(ring[1], ring[2], ring[3], ring[4])
-	round(frame.Ring)
 
 	frame.Disc = frame:CreateTexture(nil, "BORDER")
 	frame.Disc:SetPoint("TOPLEFT", border, -border)
 	frame.Disc:SetPoint("BOTTOMRIGHT", -border, border)
 	local disc = layout.backgroundColor
 	frame.Disc:SetColorTexture(disc[1], disc[2], disc[3], disc[4])
-	round(frame.Disc)
 
 	frame.Icon = frame:CreateTexture(nil, "ARTWORK")
 	frame.Icon:SetSize(layout.iconSize, layout.iconSize)
 	frame.Icon:SetPoint("CENTER", 0, 0)
 	frame.Icon:SetTexture(layout.icon)
 	frame.Icon:SetTexCoord(layout.iconTrim, 1 - layout.iconTrim, layout.iconTrim, 1 - layout.iconTrim)
-	round(frame.Icon)
+	tintIcon(frame.Icon, layout)
 
 	frame.Highlight = frame:CreateTexture(nil, "HIGHLIGHT")
 	frame.Highlight:SetAllPoints()
 	local highlight = layout.highlightColor
 	frame.Highlight:SetColorTexture(highlight[1], highlight[2], highlight[3], highlight[4])
-	round(frame.Highlight)
 
 	frame:SetScript("OnClick", function(_, mouseButton)
 		if dragging then

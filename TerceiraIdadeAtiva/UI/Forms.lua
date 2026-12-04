@@ -14,7 +14,7 @@ ns.Forms = Forms
 -- Text input ----------------------------------------------------------------------------------
 
 local function paintEditBorder(frame, focused)
-	frame:SetBackdropBorderColor(unpack(focused and colors.gold or colors.panelBorder))
+	frame:SetBackdropBorderColor(unpack(focused and colors.accent or colors.panelBorder))
 end
 
 -- options: width, height, multiline, maxLetters, numeric, hint, readOnly, selectOnFocus, onChange(text)
@@ -23,7 +23,7 @@ end
 function Forms.CreateEditBox(parent, options)
 	options = options or {}
 	local multiline = options.multiline == true
-	local width, height = options.width or 200, options.height or (multiline and 70 or 22)
+	local width, height = Theme.ClampWidth(options.width or 200), options.height or (multiline and 70 or 22)
 
 	local field = CreateFrame("Frame", nil, parent, "BackdropTemplate")
 	Theme.ApplyBackdrop(field, "panel", colors.panelInset, colors.panelBorder)
@@ -148,15 +148,20 @@ function Forms.CreateToggle(parent, label, options)
 	toggle.Box:SetPoint("LEFT", 0, 0)
 
 	toggle.Fill = toggle.Box:CreateTexture(nil, "ARTWORK")
-	toggle.Fill:SetColorTexture(colors.gold[1], colors.gold[2], colors.gold[3], 1)
+	toggle.Fill:SetColorTexture(colors.accent[1], colors.accent[2], colors.accent[3], 1)
 	toggle.Fill:SetPoint("TOPLEFT", 4, -4)
 	toggle.Fill:SetPoint("BOTTOMRIGHT", -4, 4)
 	toggle.Fill:Hide()
 
-	toggle.Label = Theme.CreateText(toggle, Theme.fonts.small, colors.text)
+	toggle.Label = Theme.SingleLine(Theme.CreateText(toggle, Theme.fonts.small, colors.text))
 	toggle.Label:SetPoint("LEFT", toggle.Box, "RIGHT", 6, 0)
+	toggle.Label:SetPoint("RIGHT", toggle, "RIGHT", 0, 0)
+	toggle.Label:SetJustifyH("LEFT")
 	toggle.Label:SetText(label)
-	toggle:SetWidth(26 + (toggle.Label:GetStringWidth() or 80))
+	toggle:SetWidth(math.min(26 + (toggle.Label:GetStringWidth() or 80), Theme.maxControlWidth))
+	if toggle:GetWidth() < 26 + (toggle.Label:GetStringWidth() or 0) and not options.tooltip then
+		Components.SetTooltip(toggle, label)
+	end
 
 	if options.tooltip then
 		Components.SetTooltip(toggle, options.tooltip, options.tooltipLines)
@@ -230,7 +235,7 @@ end
 
 -- One line of feedback text ("Saved.", an error, ...). kind: ok | error | muted
 function Forms.CreateFeedback(parent)
-	local line = Theme.CreateText(parent, Theme.fonts.small, colors.textMuted)
+	local line = Theme.LimitLines(Theme.CreateText(parent, Theme.fonts.small, colors.textMuted), 2)
 	line:SetJustifyH("LEFT")
 	function line:Set(kind, text)
 		local color = colors.textMuted
@@ -247,7 +252,7 @@ end
 
 -- Label above a field: returns the font string.
 function Forms.CreateLabel(parent, text)
-	local label = Theme.CreateText(parent, Theme.fonts.small, colors.textMuted)
+	local label = Theme.SingleLine(Theme.CreateText(parent, Theme.fonts.small, colors.textMuted))
 	label:SetJustifyH("LEFT")
 	label:SetText(text)
 	return label
@@ -273,7 +278,7 @@ function Forms.CreateList(parent, columns, options)
 		local cells = {}
 		local x = 6
 		for index, column in ipairs(columns) do
-			local cell = Theme.CreateText(row, Theme.fonts.small, colors.text)
+			local cell = Theme.SingleLine(Theme.CreateText(row, Theme.fonts.small, colors.text))
 			cell:SetJustifyH(column.justify or "LEFT")
 			cell:SetPoint("LEFT", row, "LEFT", x, 0)
 			if index == #columns then
@@ -294,7 +299,7 @@ function Forms.CreateList(parent, columns, options)
 	local headerCells = layoutCells(list.Header)
 	for index, column in ipairs(columns) do
 		headerCells[index]:SetText(column.label)
-		Theme.SetTextColor(headerCells[index], colors.gold)
+		Theme.SetTextColor(headerCells[index], colors.accent)
 	end
 	list.Divider = Theme.CreateDivider(list)
 	list.Divider:SetPoint("TOPLEFT", list.Header, "BOTTOMLEFT", 0, 0)
@@ -340,8 +345,10 @@ function Forms.CreateList(parent, columns, options)
 		return row
 	end
 
-	list.Footer = Theme.CreateText(list, Theme.fonts.small, colors.textMuted)
+	list.Footer = Theme.SingleLine(Theme.CreateText(list, Theme.fonts.small, colors.textMuted))
 	list.Footer:SetPoint("BOTTOMLEFT", 6, 2)
+	list.Footer:SetPoint("BOTTOMRIGHT", -6, 2)
+	list.Footer:SetJustifyH("LEFT")
 
 	local function render()
 		local total = #list.data
@@ -359,7 +366,7 @@ function Forms.CreateList(parent, columns, options)
 				for cellIndex = 1, #columns do
 					row.cells[cellIndex]:SetText(data.cells and data.cells[cellIndex] or "")
 				end
-				row.tooltipTitle, row.tooltipLines = data.tooltip, data.tooltipLines
+				Components.SetRowTooltip(row, data, columns)
 				paintRow(row)
 				row:Show()
 			elseif row then

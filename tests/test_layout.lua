@@ -54,14 +54,14 @@ T.test("layout: the shipped settings file equals the built-in defaults", functio
 	T.noErrors(client)
 end)
 
-T.test("layout: theme values are the ones the addon always used", function()
+T.test("layout: theme values are the black flat palette", function()
 	local Theme = join().ns.Theme
-	T.eq(Theme.goldHex, "ffd4af37", "gold hex")
-	T.eq(Theme.mutedHex, "ff9e9480", "muted hex")
-	T.eq(Theme.textHex, "ffebe0c7", "text hex")
+	T.eq(Theme.accentHex, "ffc7a347", "accent hex")
+	T.eq(Theme.mutedHex, "ff999999", "muted hex")
+	T.eq(Theme.textHex, "ffe6e6e6", "text hex")
 	T.eq(Theme.warningHex, "ffffb347", "warning hex")
-	T.eq(Theme.colors.gold[1], 0.83, "gold red")
-	T.eq(Theme.colors.background[4], 0.96, "background alpha")
+	T.eq(Theme.colors.accent[1], 0.78, "accent red")
+	T.eq(Theme.colors.background[4], 0.98, "background alpha")
 	T.eq(Theme.status.ok[2], 0.8, "status ok green")
 	T.eq(Theme.fonts.large, "GameFontNormalLarge", "large font")
 	T.eq(Theme.fonts.small, "GameFontHighlightSmall", "small font")
@@ -76,8 +76,8 @@ local EXPECTED = {
 		start = 44,
 		{ "stats", 0, 54, nil, 62 },
 		{ "announcements", 0, 126, 417, 150 },
-		{ "events", 425, 126, 417, 150 },
-		{ "links", 0, 286, nil, 96 },
+		{ "events", 425, 126, nil, 150 },
+		{ "notice", 0, 286, nil, 60 },
 	},
 	members = {
 		heights = { filters = 22, list = 304 },
@@ -184,8 +184,8 @@ end)
 T.test("layout: invalid values fall back to defaults and are reported once", function()
 	local client = join("Officer Surname", function(settings)
 		settings.window.width = 50
-		settings.colors.gold = { 2, 0, 0 }
-		settings.textColors.gold = "zzzzzz"
+		settings.colors.accent = { 2, 0, 0 }
+		settings.textColors.accent = "zzzzzz"
 		settings.fonts.large = "SomeFont"
 		settings.spacing.tabHeight = "big"
 		settings.tabs[1] = { key = "nope" }
@@ -194,19 +194,19 @@ T.test("layout: invalid values fall back to defaults and are reported once", fun
 	end)
 	local ns = client.ns
 	T.eq(ns.Layout.settings.window.width, 900, "width default")
-	T.eq(ns.Theme.colors.gold[1], 0.83, "colour default")
-	T.eq(ns.Theme.goldHex, "ffd4af37", "hex default")
+	T.eq(ns.Theme.colors.accent[1], 0.78, "colour default")
+	T.eq(ns.Theme.accentHex, "ffc7a347", "hex default")
 	T.eq(ns.Theme.fonts.large, "GameFontNormalLarge", "font default")
 	T.eq(ns.Theme.spacing.tabHeight, 26, "spacing default")
 	T.eq(ns.Layout.settings.header.logoText, "TIA", "escape codes refused")
-	T.eq(tabKeys(ns), "members,professions,events,announcements,recruitment,administration,settings,overview", "unknown tab dropped, missing one appended")
+	T.eq(tabKeys(ns), "members,professions,events,announcements,recruitment,administration,overview", "unknown tab dropped, missing one appended")
 	T.eq(#ns.Layout.problems, 8, "every problem counted")
 	T.contains(client:ChatText(), "8 setting(s) were invalid", "reported in chat")
 	client:Slash("")
 	T.noErrors(client)
 end)
 
-T.test("layout: tab order, labels and hiding drive the tab bar and quick links", function()
+T.test("layout: tab order, labels and hiding drive the tab bar", function()
 	local client = join("Officer Surname", function(settings)
 		settings.tabs = {
 			{ key = "events", label = "Eventos", visible = true },
@@ -215,7 +215,7 @@ T.test("layout: tab order, labels and hiding drive the tab bar and quick links",
 		}
 	end)
 	local ns = client.ns
-	T.eq(tabKeys(ns), "events,overview,members,announcements,recruitment,administration,settings", "order and hiding")
+	T.eq(tabKeys(ns), "events,overview,members,announcements,recruitment,administration", "order and hiding")
 	T.eq(ns.Layout.Tabs()[1].label, "Eventos", "label from the settings")
 	client:Slash("")
 	T.eq(ns.Navigation.GetSelected(), "events", "first visible tab opens first")
@@ -241,7 +241,7 @@ end)
 T.test("layout: hidden and moved blocks build without errors", function()
 	local client = join("Officer Surname", function(settings)
 		settings.pages.overview.blocks = {
-			{ key = "links", visible = true, column = "full", gap = 10, height = 96, width = 0 },
+			{ key = "notice", visible = true, column = "full", gap = 10, height = 60, width = 0 },
 			{ key = "events", visible = true, column = "left", gap = 10, height = 150, width = 0 },
 			{ key = "announcements", visible = false },
 		}
@@ -318,7 +318,7 @@ T.test("layout: dropdown tokens are validated and keep safe defaults", function(
 	T.eq(dropdown.minWidth, 120, "minimum width default")
 	T.eq(dropdown.padding, 3, "untouched value kept")
 	T.eq(dropdown.strata, "FULLSCREEN_DIALOG", "strata must be above the window")
-	T.eq(client.ns.Theme.colors.dropdownList[1], 0.07, "colour default")
+	T.eq(client.ns.Theme.colors.dropdownList[1], 0.03, "colour default")
 	T.eq(#client.ns.Layout.problems, 5, "every problem counted")
 	client:Slash("")
 	T.noErrors(client)

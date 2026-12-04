@@ -486,23 +486,24 @@ The look and arrangement of the window come from one settings file, `TerceiraIda
 | `fonts` | Font object per role (`large`, `normal`, `body`, `small`): one of `GameFontNormalLarge`, `GameFontNormal`, `GameFontHighlight`, `GameFontHighlightSmall` |
 | `fontSizes` | Optional point size per role (6 to 32); 0 keeps the font's own size |
 | `spacing` | Window padding, header height, logo size, gaps, tab height/gap/minimum width/padding, content margins, tab page inset, heading height, footer offsets |
-| `header` | `logoText` (up to 6 characters) |
-| `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 8 tabs |
+| `header` | `logoText` (up to 6 characters) and `settingsIcon` (texture path of the header gear, section 16.2) |
+| `style` | `borderSize`, the border thickness in pixels (1 to 4, whole numbers), used for every frame (section 16.1) |
+| `tabs` | Order, `label` (up to 24 characters) and `visible` for each of the 7 tabs (Settings is no longer a tab, section 16.2) |
 | `dropdown` | The dropdown list (section 13.5): `rowHeight` (16 to 40), `maxRows` (3 to 20), `minWidth` (60 to 400), `padding` (0 to 10), `strata` (`DIALOG`, `FULLSCREEN`, `FULLSCREEN_DIALOG` or `TOOLTIP`, always above the window) |
 | `alert` | The enemy target alert message (section 14.5): screen anchor and offset, size, strata, font, text/background/border colours, fades, message format |
-| `minimap` | The minimap button (section 15.5): `size`, `iconSize`, `borderWidth`, `defaultAngle`, `radiusOffset`, `fallbackRadius`, `strata`, `frameLevel`, `icon`, `iconTrim` and the border, background and highlight colours |
+| `minimap` | The minimap button (section 15.5): `size`, `iconSize`, `borderWidth`, `defaultAngle`, `radiusOffset`, `fallbackRadius`, `strata`, `frameLevel`, `icon`, `iconTrim`, `iconColor`, `iconDesaturate` and the border, background and highlight colours |
 | `pages.<tab>` | `leftWidth`, `columnGap`, and a `blocks` list: order, `visible`, `column` (`"full"`, `"left"`, `"right"`), `gap` above, `height` (number, `"fill"` or `"auto"`), `width` (number or 0 for automatic) |
 
-Blocks per tab: Overview `stats`, `announcements`, `events`, `links`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`; Settings `alert`, `minimap`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
+Blocks per tab: Overview `stats`, `announcements`, `events`, `notice`; Members and Professions `filters`, `list`, `details`; Events and Announcements `list`, `details`; Recruitment `session`, `message`, `settings`, `templates`; Administration `sync`, `officerRank`, `peers`, `tools`; the Settings page (opened with the header gear) `alert`, `minimap`. The module heading at the top of each tab, the officer/member gate, and the contents inside each block are not configurable.
 
 Placement rule: `"full"` blocks span the width. Consecutive left/right blocks form a band; each column stacks downwards from the top of the band, and a column that is alone in its band takes the whole width. `"fill"` reaches the bottom only for the last block of a column in the last band; anywhere else it falls back to 120 pixels.
 
 ### 13.2 Safety
 
 - `UI/LayoutEngine.lua` holds the built-in defaults and checks every value (type, range, allowed names). A missing value keeps its default; an invalid one keeps its default and is listed in one chat warning at login. Unknown tab or block keys are ignored, missing ones are added back at the end, and at least one tab always stays visible.
-- Hiding a tab removes it from the tab bar and the Overview quick links only. Officer-only tabs stay officer-only (that flag lives in `Config.lua` and is not a layout setting), and hiding the Administration tab also hides the sync controls on this computer.
+- Hiding a tab removes it from the tab bar only (the Overview no longer has quick links). Officer-only tabs stay officer-only (that flag lives in `Config.lua` and is not a layout setting), and hiding the Administration tab also hides the sync controls on this computer.
 - Text settings refuse `|` so they cannot carry colour or link escape codes.
-- Textures (window border and background, panel border) are not configurable.
+- Textures are not configurable: every border and background is the same flat square, tinted by the colour tokens (section 16.1).
 
 ### 13.3 Unverified
 
@@ -511,7 +512,7 @@ Placement rule: `"full"` blocks span the width. Consecutive left/right blocks fo
 
 ### 13.4 Offline checks
 
-`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 148 tests (80 when this section was written), including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
+`luac5.1 -p` and `luacheck .` are clean. `lua5.1 tests/run.lua` runs 182 tests (80 when this section was written), including `tests/test_layout.lua`: the shipped file equals the defaults, default block positions equal the old layout, invalid values fall back and are reported, tab order/labels/hiding, and every tab builds with hidden and moved blocks and a custom font size.
 
 ### 13.5 Dropdown buttons (`UI/Dropdown.lua`)
 
@@ -645,13 +646,13 @@ The Settings tab has toggles for on/off and sound, pickers for sound, volume cha
 - The alert cannot see players who are not on a nameplate, not your target and not your focus.
 - Cooldown and tracking are in memory only; they reset at a loading screen and `/reload`.
 - A player who keeps targeting you after a cooldown ended is not announced again until they drop and re-target you.
-- To fit eight tabs, the Overview quick-link buttons are narrower (104 px) and tab buttons have a smaller minimum width (76) so that eight tabs fit the 900 px window. Text fit is unverified.
+- Tab buttons have a smaller minimum width (76); a row wider than the window is shrunk by `Layout.FitTabWidths` and long labels end in "..." (section 16.3).
 
 ### 14.7 In-game test checklist (enemy target alert)
 
 Type `/console scriptErrors 1` first. You need an enemy player: a second account on the other faction, or a friend, ideally in a duel-free open-world PvP area. Note any error text exactly.
 
-1. [ ] `/reload`: no Lua error, no chat spam. A **Settings** tab appears after Administration and all eight tabs fit in the window. `/tia help` lists `/tia alert`.
+1. [ ] `/reload`: no Lua error, no chat spam. The **gear** button in the header (left of the X) opens Settings; the seven tabs fit in the window. `/tia help` lists `/tia alert`.
 2. [ ] `/tia alert test`: a large red message "ALERTA: Jogador Teste (Nv 60) está te targetando!" appears in the middle of the screen, fades in and out in about 4 seconds, and a warning sound plays. Accents are shown correctly (á).
 3. [ ] Settings tab: switch the sound off, **Test alert** (message only); switch it on; change the sound and the volume channel, click **Test alert** each time. Report which channels you actually hear on.
 4. [ ] Settings tab: change cooldown to 10 s and duration to 6 s; `/reload`; the values are kept.
@@ -682,7 +683,7 @@ The Settings tab and the `alert` section are new, so the layout editor canvas (o
 Two entries open the same window from the minimap area:
 
 1. **The addon list next to the minimap** (the Addon Compartment). The entry comes from the TOC lines `## IconTexture`, `## AddonCompartmentFunc`, `## AddonCompartmentFuncOnEnter` and `## AddonCompartmentFuncOnLeave`, and three global functions at the end of `UI/MinimapButton.lua`. Left-click toggles the window. The tooltip shows the name, the version and the hints.
-2. **A native round button on the minimap** (no libraries). Left-click toggles the window, right-click opens the **Settings** tab, dragging moves it around the minimap edge, and the tooltip shows the name, version and hints. Its position and on/off state are saved on this computer only (`ns.db.settings.minimap = { hide, angle }`, no schema change; older saved data simply gets the defaults).
+2. **A native square button on the minimap** (no libraries; black icon on a light background with a grey border, see section 16.1). Left-click toggles the window, right-click opens the **Settings** page, dragging moves it around the minimap edge, and the tooltip shows the name, version and hints. Its position and on/off state are saved on this computer only (`ns.db.settings.minimap = { hide, angle }`, no schema change; older saved data simply gets the defaults).
 
 Files: `Services/MinimapIcon.lua` (saved settings, angle and distance maths, status line), `UI/MinimapButton.lua` (the button and the compartment functions), the `minimap` section of `UI/Layout.lua` (look and defaults), the **Minimap button** panel in `Modules/Settings.lua` and `/tia minimap` in `Commands.lua`. `MainWindow.OpenTab(key)` opens the window on a given tab.
 
@@ -703,7 +704,7 @@ Files: `Services/MinimapIcon.lua` (saved settings, angle and distance maths, sta
 | The click function is called as `(addonName, buttonName)`; the enter and leave functions as `(addonName, menuButtonFrame)` | **Verified in the Forever UI source** | Same file |
 | `AddonCompartmentFrame:RegisterAddon(data)` exists | **Verified in the source**, but **not used**: the TOC entry already registers the addon, and calling it too would list the addon twice. `/tia diag` only reports whether it is present | Same file |
 | The icon `Interface\Icons\ACHIEVEMENT_GUILDPERK_MOBILEBANKING` exists on the client | **Verified only by Blizzard's own use** (`Camelot/BankFrame.xml` in the Forever UI source), not by loading it in the game. If it is missing the entry shows the green "missing texture" square, which only changes the look | Blizzard UI source |
-| `Texture:SetMask("Interface\CharacterFrame\TempPortraitAlphaMask")` makes a texture round | **Verified form** (Blizzard's UI uses this mask path with `SetMask`); **unverified** on colour textures. If the game refuses, the button stays square but works | Blizzard UI source |
+| The button no longer uses a round mask | **Changed**: the squared flat style (section 16.1) draws plain squares, so no mask call is made any more | Blizzard UI source |
 | The global `Minimap` frame, `Minimap:GetWidth()`, `GetCenter()`, `GetEffectiveScale()` and `GetCursorPosition()` | **Verified** as the standard frame and cursor API used by Blizzard's UI; the button and drag are guarded and do nothing if any is missing | Blizzard UI source |
 | Placement (distance from the minimap edge), the look next to other addons' buttons, and the drag feel | **Unverified**: needs the game. `radiusOffset` and `fallbackRadius` are tokens (15.5) | |
 | Right-click on the **addon list entry** | **Unverified.** The function handles `"RightButton"` (opens Settings), but whether the list calls it for right-clicks is not confirmed | `AddonCompartment.lua` only shows the signature |
@@ -711,7 +712,7 @@ Files: `Services/MinimapIcon.lua` (saved settings, angle and distance maths, sta
 
 ### 15.3 Safety
 
-- Every game call is guarded (`pcall` or presence checks). Without a `Minimap` frame the button is not created and `/tia diag` says "Minimap frame missing"; a refused mask only leaves the button square.
+- Every game call is guarded (`pcall` or presence checks). Without a `Minimap` frame the button is not created and `/tia diag` says "Minimap frame missing"; nothing here depends on a mask any more.
 - Hand-edited saved values (wrong types, NaN, angles outside 0 to 360) are repaired or wrapped; secret values are rejected.
 - The compartment functions do nothing before the main window code is loaded.
 
@@ -721,7 +722,7 @@ Two lines: `Minimap button` (setting, angle, whether the button exists and is sh
 
 ### 15.5 Changing the look (`minimap` in `UI/Layout.lua`)
 
-`size`, `iconSize` (must fit inside `size` minus both borders; a larger value is reported and reduced), `borderWidth`, `defaultAngle` (degrees; 0 = right, 90 = above, 225 = bottom left), `radiusOffset` (pixels from the minimap edge to the button centre), `fallbackRadius` (distance used if the game does not report the minimap size), `strata`, `frameLevel`, `icon`, `iconTrim`, and `borderColor`, `backgroundColor`, `highlightColor`. `UI/LayoutEngine.lua` checks all of it; invalid values keep their defaults and are listed in the login warning. **Keep `icon` equal to `## IconTexture` in the `.toc`**: the TOC cannot read `Layout.lua`, and a test compares the two. The UI Editor canvas does not know the `minimap` section: a `Layout.lua` it exports will drop it.
+`size`, `iconSize` (must fit inside `size` minus both borders; a larger value is reported and reduced), `borderWidth`, `defaultAngle` (degrees; 0 = right, 90 = above, 225 = bottom left), `radiusOffset` (pixels from the minimap edge to the button centre), `fallbackRadius` (distance used if the game does not report the minimap size), `strata`, `frameLevel`, `icon`, `iconTrim`, `iconColor` (tint of the icon, black by default), `iconDesaturate` (remove the icon's own colours before tinting, on by default), and `borderColor`, `backgroundColor`, `highlightColor`. `UI/LayoutEngine.lua` checks all of it; invalid values keep their defaults and are listed in the login warning. **Keep `icon` equal to `## IconTexture` in the `.toc`**: the TOC cannot read `Layout.lua`, and a test compares the two. The UI Editor canvas does not know the `minimap` section: a `Layout.lua` it exports will drop it.
 
 ### 15.6 Limits
 
@@ -735,7 +736,7 @@ Digite `/console scriptErrors 1` antes. Anote qualquer texto de erro exatamente 
 
 1. [ ] `/reload`: nenhum erro de Lua e nenhuma mensagem nova no chat. O botao redondo aparece no minimapa, no canto inferior esquerdo, com o icone de banco/cofre.
 2. [ ] Clique esquerdo no botao: a janela abre. Clique esquerdo de novo: a janela fecha.
-3. [ ] Clique direito no botao: a janela abre direto na aba **Settings** (mesmo se estava fechada ou em outra aba).
+3. [ ] Clique direito no botao: a janela abre direto na pagina **Settings** (a engrenagem fica marcada) (mesmo se estava fechada ou em outra aba).
 4. [ ] Passe o mouse no botao: o tooltip mostra o nome do addon, a versao e as dicas (clique esquerdo, clique direito, arrastar). Tire o mouse: o tooltip some.
 5. [ ] Arraste o botao em volta do minimapa: ele segue o mouse e fica na borda. Solte: a janela nao abre nem fecha por causa do arrasto. Faca `/reload`: ele continua no mesmo lugar.
 6. [ ] Abra a lista de addons ao lado do minimapa (botao do Addon Compartment): "Terceira Idade Ativa - Guild Hub" aparece **com o icone**. Clique esquerdo abre/fecha a janela. Passe o mouse: o tooltip aparece. **Teste tambem o clique direito** e diga o que acontece (abre a aba Settings ou nao).
@@ -749,3 +750,73 @@ Digite `/console scriptErrors 1` antes. Anote qualquer texto de erro exatamente 
 ### 15.8 Offline checks run
 
 `luac5.1 -p` and `luacheck TerceiraIdadeAtiva tests` are clean. `lua5.1 tests/run.lua`: 130 tests pass, 21 of them in `tests/test_minimap.lua`: default placement and mask, left and right click, tooltip, drag with the cursor scale, save and reload, the click guard after a drag, `/tia minimap on|off|reset`, a button hidden at login, the Settings tab toggle and reset button, older and hand-edited saved data, geometry helpers, a missing `Minimap` frame, a refused mask, a missing cursor function, the three compartment functions, the TOC lines (and the icon equal to the layout token), the diagnostic lines, and layout token validation. The fake client is a test double (see `tests/fakewow.lua`): it proves the addon logic, not the game's behaviour.
+
+## 16. Black flat style, containment, Settings gear and profession detection
+
+Sections 11 to 15 describe each phase as it was built; where they mention round buttons, eight tabs, a Settings tab, Overview quick links or typed-in-only professions, this section is the current behaviour.
+
+### 16.1 Squared flat black style (tokens in `UI/Layout.lua`)
+
+- Every frame (window, panels, buttons, edit boxes, dropdown lists, tabs, the alert and the recruit prompt) uses the same flat backdrop: square corners, a 1 pixel border (`style.borderSize`, 1 to 4) and `Interface\ChatFrame\ChatFrameBackground` as the plain white square tinted by the colour tokens. No Blizzard dialog, tooltip or button textures are used (a test scans the UI files for them).
+- Palette: near-black backgrounds and panels (`background`, `panel`, `panelInset`, `tabIdle`, `tabHover`, `tabSelected`, `dropdownList`), dark grey borders (`panelBorder`), light grey text (`text`, `textMuted`, `textDisabled`) and one accent, a muted gold (`accent`, `accentDim`, `rowHover`). Hover brightens the fill and turns the border and label to the accent; selected uses `tabSelected` with an accent border; disabled dims the label and shows the reason in the tooltip. A test checks that the palette is dark, the states differ and the contrast is kept.
+- **Minimap button:** square, light grey background (`backgroundColor`), grey border, and the icon is desaturated and tinted black (`iconDesaturate = true`, `iconColor = { 0, 0, 0, 1 }`) so it stays visible on the light tile. The addon-list (compartment) icon comes from the TOC and the game cannot tint it, so it keeps its own colours.
+- Only `SetBackdrop` with `BackdropTemplate` is used (the frames already used it); `SetBackdrop` is guarded by the existing code path.
+- Unverified in game: how `ChatFrameBackground` renders as a 1 pixel edge at every UI scale, the contrast on your monitor, and how a desaturated icon looks after tinting (a very dark icon can turn into a solid black tile).
+
+### 16.2 Settings is a header button, not a tab
+
+- The Settings page is opened by a **gear** button in the window header, left of the X, same size as the X (`spacing.headerButtonSize`, gap `headerButtonGap`, inset `windowButtonInset`). Click it to open Settings, click it again (or any tab) to go back to the tab you came from. The gear shows the selected state while Settings is open.
+- Icon chain, each step guarded: the texture file in `header.settingsIcon` (default `Interface\WorldMap\GEAR_64GREY`), then the atlas `OptionsIcon-Brown` (checked with `C_Texture.GetAtlasInfo` and `SetAtlas`), then a gear drawn from small squares so there is always an icon. The tooltip title is "Configurações". `/tia diag` prints which source was used ("Settings button icon").
+- `Layout.HeaderButtons()` computes the positions; the title text and the sync/access status are narrowed so they never run under the gear or the X (tests check that nothing overlaps and everything is inside the window).
+- `/tia settings`, the minimap right-click and the compartment right-click open the same page (`Navigation.Show("settings")`). A `settings` entry in `tabs` of an older hand-edited `Layout.lua` is ignored. The `settings` page keeps its `alert` and `minimap` blocks.
+- Unverified in game: that the texture file and the atlas exist on Forever (the drawn gear is the safety net) and how the gear looks next to the X.
+
+### 16.3 Nothing exceeds the window
+
+- Layout: `Layout.Plan` clamps every block to `Layout.PageBounds()` (left column gives way, widths and heights are cut), `Layout.MaxControlWidth()` limits every button, edit box and dropdown to the narrowest panel, and `Layout.FitTabWidths()` shrinks the tab row to the window. This fixed the Overview events panel, which used to start at x 425 with width 417 and cross the right edge.
+- Text: titles, names and meta lines are single line (`Theme.SingleLine`: `SetWordWrap(false)`, `SetMaxLines(1)`); wrapped text with a fixed height is limited (`Theme.LimitLines`). Button and dropdown labels that do not fit are cut with `...` (`Theme.FitText`/`Theme.Truncate`, UTF-8 safe) and the full text goes into the tooltip. List rows on the Overview and dropdown rows show the full text in a tooltip when it is cut.
+- Dropdown lists: `Dropdown.Fit` keeps the open list inside the main window (width limit, right-aligned when there is no room to the right, above or below the button, fewer rows when there is little room).
+- Alert message: the frame is at most the screen size minus 20 px, clamped to the screen, and the font shrinks (not below 12) for a very long name. The recruit prompt cuts its title and limits its text to 3 lines.
+- Unverified in game: `FontString:SetWordWrap`, `SetMaxLines`, `IsTruncated` and `SetFont` on Forever (each call is guarded, and the "..." cut also works from `GetStringWidth`), whether texts really stop at the panel edge, and dropdown placement near the window edge.
+
+### 16.4 Overview: Quick links removed
+
+The Quick links panel, its buttons, its `links` layout block and its tokens are gone. Its place is a **Notices** panel (block `notice`) that says "Nothing to report." or shows the one line the Overview already computed (warnings such as an unavailable sync). An old `links` block in a hand-edited `Layout.lua` is ignored.
+
+### 16.5 Professions: automatic detection
+
+The logged-in character's professions are read from the client and saved into that character's own record (`ns.db.professions`, id from character and profession; the SavedVariables file is account-wide, so the entry is identified by the character name), so the existing guild sync shares them with no change in the protocol.
+
+| Item | Status | Evidence |
+|---|---|---|
+| `GetProfessions()` returns profession indexes and `GetProfessionInfo(index)` returns `name, icon, rank, maxRank, numSpells, spellOffset, skillLine` | **Verified in the Forever UI source** | `Camelot` ProfessionsBook, which calls both with this order |
+| `C_SkillInfo.GetNumSkillLines()` and `C_SkillInfo.GetSkillLineInfo(index)` returning a table with `skillID`, `name`, `isHeader`, `rank`, `maxRank` | **Documented fields**, used only when `GetProfessions` is missing or fails | `SkillInfoDocumentation` |
+| Events `PLAYER_LOGIN`, `PLAYER_ENTERING_WORLD`, `SKILL_LINES_CHANGED`, `TRADE_SKILL_LIST_UPDATE` | Each is registered separately through `pcall`, so an event the client does not know is skipped without an error. Which of them really fire on a skill gain in Forever is **unverified** | |
+| The classic skill-line ids (171 Alchemy, 164 Blacksmithing, 333 Enchanting, 202 Engineering, 182 Herbalism, 165 Leatherworking, 186 Mining, 393 Skinning, 197 Tailoring) | **Unverified**; the English profession name is the fallback, and a name in another language with an unknown id is skipped (never guessed) | |
+
+How it behaves:
+
+- Order: `GetProfessions` first, then `C_SkillInfo`, each in `pcall` and after a nil check. Only the nine guild professions are saved (cooking, fishing and first aid are ignored).
+- The record gets two optional fields: `maxSkill` and `source` (`"detected"` or `"manual"`). There is no schema bump: records without them are read as manual, validation defaults a missing or unknown `source` to manual, and older clients that run the same sync code drop the two fields they do not know. `source` is reported by the owner's own client, so an officer should treat it as a label, not as proof; the Verified flag still needs an officer.
+- Writes happen only when the level, maximum or source changed; a change clears the Verified flag. Speciality and services are kept. A profession that is missing from a scan is **not** deleted (the list can be half loaded after login, and a wrong delete would spread to the guild); use **Remove mine** for that.
+- The tab shows "Detectado automaticamente" for detected professions and "Manual" for anything typed in (with "(detecção indisponível)" or "(não detectada)" when that is why). The detected level and maximum cannot be typed over; speciality and services stay editable, and a profession the game does not report can still be entered by hand. **Detect now** re-reads the client. The list shows `skill/max` and Detectado, Manual or Verified.
+- `/tia diag` prints "Profession APIs" and "Profession detection" (which API answered or why it is unavailable).
+- The game gives no way to read another character's professions, so other characters' data is still whatever they send.
+
+### 16.6 In-game checklist (new in this section)
+
+Run `/console scriptErrors 1` first and copy any error text exactly.
+
+1. [ ] `/reload`: no Lua error. The header shows the gear left of the X, same size, not touching the title text or the sync status. Hover shows "Configurações".
+2. [ ] Click the gear: the Settings page opens and the gear is highlighted. Click it again: you are back on the previous tab. Open Settings, then click a tab: the tab opens. `/tia settings` and the minimap right-click also open Settings. Run `/tia diag` and copy "Settings button icon" (file, atlas or drawn).
+3. [ ] Look at the whole UI on your normal UI scale: square corners, thin borders, black panels, one gold accent. Hover and select a tab, a button and a dropdown row; disable something (a member opening an officer action) and check the states are clear.
+4. [ ] The minimap button is a square with a black icon on a light background and a grey border; drag it, click both buttons.
+5. [ ] Open every tab at the default window size and, if you can, a smaller `window.width` (700): no button, field, list or text goes past a panel or the window edge; very long names (guild, character, announcement titles) end in "..." and the tooltip shows the full text. Open a dropdown at the right and bottom edge of the window: the list stays inside the window.
+6. [ ] `/tia alert test` with a very long target name (or change `alert.format` to a long text): the message stays on screen.
+7. [ ] Overview: no Quick links panel; the Notices panel says "Nothing to report." or shows a warning.
+8. [ ] Professions: after login the tab shows your real professions and levels labelled "Detectado automaticamente". Train or skill up once and check the level changes without `/reload`; report which event updated it (`/tia debug on` helps). Open the tab for a profession you do not have: "Manual" and the fields are editable. Copy "Profession APIs" and "Profession detection" from `/tia diag`.
+9. [ ] With a second guild member online: the officer sees your detected professions after the next sync, with the new maximum.
+
+### 16.7 Offline checks run
+
+`lua5.1 tests/run.lua` (182 tests) and `luacheck TerceiraIdadeAtiva tests` are clean. New suites: `tests/test_bounds.lua` (block containment for the default and extreme settings, control width, tab fit, header buttons, truncation, `Dropdown.Fit`, the alert on a small screen, the gear icon fallbacks, the Settings toggle, Quick links gone, flat style tokens, minimap icon tokens, diagnostics) and `tests/test_professions.lua` (both APIs, failing and missing APIs, ids and names, change-only writes, no auto-delete, old records, sync of the new fields, the tab labels and locked field, Detect now, an unknown event). The fake client mocks the profession APIs with the signatures above; it proves the addon logic, not what Forever returns. There is no UI simulator in this repository; the **TIA Guild Hub UI Editor** canvas lives outside it and does not know the `style`, `header.settingsIcon`, `notice` and minimap icon tokens, so a `Layout.lua` it exports will drop them.

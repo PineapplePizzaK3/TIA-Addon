@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Visual constants and tiny helpers. Dark guild-hall look with restrained gold accents.
+-- Visual constants and tiny helpers. Squared flat look: square corners, thin flat borders, a
+-- black palette and one discreet accent colour (all of it tokens in UI/Layout.lua).
 -- Widgets built from these live in UI/Components.lua.
 local Theme = {}
 ns.Theme = Theme
@@ -10,7 +11,7 @@ local settings = ns.Layout.settings
 
 Theme.colors = settings.colors
 
--- Status indicator colours (kept distinct from the gold accent).
+-- Status indicator colours (kept distinct from the accent).
 Theme.status = settings.status
 
 -- Font objects by role, and optional point sizes (0 = the font object's own size).
@@ -19,7 +20,7 @@ Theme.fontSizes = settings.fontSizes
 Theme.spacing = settings.spacing
 Theme.dropdown = settings.dropdown
 
-Theme.goldHex = "ff" .. settings.textColors.gold
+Theme.accentHex = "ff" .. settings.textColors.accent
 Theme.mutedHex = "ff" .. settings.textColors.muted
 Theme.textHex = "ff" .. settings.textColors.text
 Theme.warningHex = "ff" .. settings.textColors.warning
@@ -50,33 +51,42 @@ local function applyFontSize(text, fontObject)
 	end
 end
 
--- Texture paths below are used by Blizzard_SharedXML/Backdrop.lua on the Forever branch.
-Theme.backdrops = {
-	window = {
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
-		tile = true,
-		tileEdge = true,
-		tileSize = 32,
-		edgeSize = 32,
-		insets = { left = 11, right = 12, top = 12, bottom = 11 },
-	},
-	panel = {
-		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		tile = true,
-		tileEdge = true,
-		tileSize = 16,
-		edgeSize = 12,
-		insets = { left = 3, right = 3, top = 3, bottom = 3 },
-	},
-}
+-- Flat look. Backdrop calls are the ones Blizzard_SharedXML/Backdrop.lua provides on the Forever
+-- branch (BackdropTemplate: SetBackdrop, SetBackdropColor, SetBackdropBorderColor). The only
+-- texture is ChatFrameBackground, a plain white square that Blizzard_ChatFrameBase uses; it is
+-- tinted with the colour tokens for both the fill and the 1 pixel (style.borderSize) border.
+Theme.borderSize = settings.style.borderSize
+Theme.flatTexture = "Interface\\ChatFrame\\ChatFrameBackground"
+
+local function flatBackdrop()
+	local size = Theme.borderSize
+	return {
+		bgFile = Theme.flatTexture,
+		edgeFile = Theme.flatTexture,
+		tile = false,
+		edgeSize = size,
+		insets = { left = size, right = size, top = size, bottom = size },
+	}
+end
+
+-- Every kind is the same flat square backdrop; the names stay so callers keep saying what a
+-- frame is (window or panel).
+Theme.backdrops = { window = flatBackdrop(), panel = flatBackdrop() }
+
+local backdropWarned = false
 
 function Theme.ApplyBackdrop(frame, kind, bg, border)
 	if not frame.SetBackdrop then
 		return
 	end
-	frame:SetBackdrop(Theme.backdrops[kind])
+	local ok, err = pcall(frame.SetBackdrop, frame, Theme.backdrops[kind] or Theme.backdrops.panel)
+	if not ok then
+		if not backdropWarned then
+			backdropWarned = true
+			ns.Warn("A flat backdrop could not be applied (%s); some frames will have no background.", ns.SafeText(err))
+		end
+		return
+	end
 	if bg then
 		frame:SetBackdropColor(unpack(bg))
 	end
@@ -85,10 +95,27 @@ function Theme.ApplyBackdrop(frame, kind, bg, border)
 	end
 end
 
+-- Anything a frame draws outside its own rectangle is cut off (Frame:SetClipsChildren is used
+-- by Blizzard_ObjectiveTracker and Blizzard_MapCanvas on the Forever branch). It is a safety net
+-- behind the width limits below, never the only guard.
+function Theme.ClipChildren(frame)
+	if frame.SetClipsChildren then
+		pcall(frame.SetClipsChildren, frame, true)
+	end
+end
+
 function Theme.CreatePanel(parent)
 	local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
 	Theme.ApplyBackdrop(panel, "panel", Theme.colors.panel, Theme.colors.panelBorder)
+	Theme.ClipChildren(panel)
 	return panel
+end
+
+-- Widest a single control may be and still fit inside any panel (see Layout.MaxControlWidth).
+Theme.maxControlWidth = ns.Layout.MaxControlWidth()
+
+function Theme.ClampWidth(width)
+	return math.min(width, Theme.maxControlWidth)
 end
 
 function Theme.CreateText(parent, fontObject, color)
@@ -107,7 +134,7 @@ end
 
 function Theme.CreateDivider(parent)
 	local line = parent:CreateTexture(nil, "ARTWORK")
-	line:SetColorTexture(Theme.colors.goldDim[1], Theme.colors.goldDim[2], Theme.colors.goldDim[3], 0.8)
+	line:SetColorTexture(Theme.colors.panelBorder[1], Theme.colors.panelBorder[2], Theme.colors.panelBorder[3], Theme.colors.panelBorder[4] or 1)
 	line:SetHeight(1)
 	return line
 end
@@ -137,6 +164,83 @@ function Theme.Muted(text)
 	return "|c" .. Theme.mutedHex .. text .. "|r"
 end
 
-function Theme.Gold(text)
-	return "|c" .. Theme.goldHex .. text .. "|r"
+function Theme.Accent(text)
+	return "|c" .. Theme.accentHex .. text .. "|r"
+end
+
+-- Truncation ---------------------------------------------------------------------------------
+
+local ELLIPSIS = "..."
+
+-- Cuts plain text (no colour codes) so that measure(result) <= maxWidth, ending in "..." when
+-- something was removed. measure(text) returns the width in pixels. UTF-8 safe: whole
+-- characters are removed. Returns the text and whether it was cut.
+function Theme.Truncate(text, maxWidth, measure)
+	if type(text) ~= "string" or maxWidth == nil or measure(text) <= maxWidth then
+		return text, false
+	end
+	local cut = text
+	while #cut > 0 do
+		local start = #cut
+		while start > 1 do
+			local byte = cut:byte(start)
+			if byte < 0x80 or byte > 0xBF then
+				break
+			end
+			start = start - 1
+		end
+		cut = cut:sub(1, start - 1)
+		if measure(cut .. ELLIPSIS) <= maxWidth then
+			return cut .. ELLIPSIS, true
+		end
+	end
+	return ELLIPSIS, true
+end
+
+-- At most `lines` lines of wrapped text; the rest is cut. SetMaxLines is only called when present.
+function Theme.LimitLines(fontString, lines)
+	if fontString.SetMaxLines then
+		pcall(fontString.SetMaxLines, fontString, lines)
+	end
+	return fontString
+end
+
+-- One line, no wrapping: text longer than the font string's width ends in "..." instead of
+-- spilling onto more lines. SetWordWrap and SetMaxLines are standard FontString methods that
+-- are not verified on Forever, so they are called only when present and never fail.
+function Theme.SingleLine(fontString)
+	if fontString.SetWordWrap then
+		pcall(fontString.SetWordWrap, fontString, false)
+	end
+	if fontString.SetMaxLines then
+		pcall(fontString.SetMaxLines, fontString, 1)
+	end
+	return fontString
+end
+
+-- Sets plain text on a font string with a known width, cutting it with "..." when it does not
+-- fit (measured with GetStringWidth, so it works even if SingleLine is not honoured). Returns
+-- true when the text was cut, so the caller can show the full text in a tooltip.
+function Theme.FitText(fontString, text, maxWidth)
+	text = text or ""
+	local function measure(candidate)
+		fontString:SetText(candidate)
+		return fontString:GetStringWidth() or 0
+	end
+	local fitted, cut = Theme.Truncate(text, maxWidth, measure)
+	fontString:SetText(fitted)
+	return cut
+end
+
+-- True when a single-line font string shows less than its full text: it is wider than `width`
+-- or the client reports it as truncated (FontString:IsTruncated, used by Blizzard's own UI).
+function Theme.IsCut(fontString, width)
+	if width and (fontString:GetStringWidth() or 0) > width then
+		return true
+	end
+	if fontString.IsTruncated then
+		local ok, cut = pcall(fontString.IsTruncated, fontString)
+		return ok and cut == true
+	end
+	return false
 end

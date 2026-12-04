@@ -21,8 +21,8 @@ function Header.Create(parent)
 	local logo = Theme.CreatePanel(header)
 	logo:SetSize(spacing.logoSize, spacing.logoSize)
 	logo:SetPoint("LEFT", 0, 0)
-	logo:SetBackdropBorderColor(unpack(colors.gold))
-	local logoText = Theme.CreateText(logo, Theme.fonts.large, colors.gold)
+	logo:SetBackdropBorderColor(unpack(colors.accent))
+	local logoText = Theme.CreateText(logo, Theme.fonts.large, colors.accent)
 	logoText:SetPoint("CENTER")
 	logoText:SetText(ns.Layout.settings.header.logoText)
 	Components.SetTooltip(logo, "Guild logo", "Placeholder. A guild crest can replace this later.")
@@ -33,18 +33,28 @@ function Header.Create(parent)
 	logo:SetScript("OnLeave", Components.HideTooltip)
 	header.Logo = logo
 
-	header.Title = Theme.CreateText(header, Theme.fonts.large, colors.gold)
+	local buttons = ns.Layout.HeaderButtons()
+	local textWidth = buttons.textWidth
+
+	header.Title = Theme.SingleLine(Theme.CreateText(header, Theme.fonts.large, colors.accent))
 	header.Title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -2)
+	header.Title:SetWidth(textWidth)
+	header.Title:SetJustifyH("LEFT")
 	header.Title:SetText(Config.DISPLAY_NAME)
 
-	header.Guild = Theme.CreateText(header, Theme.fonts.body, colors.text)
+	header.Guild = Theme.SingleLine(Theme.CreateText(header, Theme.fonts.body, colors.text))
 	header.Guild:SetPoint("TOPLEFT", header.Title, "BOTTOMLEFT", 0, -6)
+	header.Guild:SetWidth(textWidth)
+	header.Guild:SetJustifyH("LEFT")
 
-	header.Character = Theme.CreateText(header, Theme.fonts.body, colors.text)
+	header.Character = Theme.SingleLine(Theme.CreateText(header, Theme.fonts.body, colors.text))
 	header.Character:SetPoint("TOPLEFT", header.Guild, "BOTTOMLEFT", 0, -4)
+	header.Character:SetWidth(textWidth)
+	header.Character:SetJustifyH("LEFT")
 
 	header.Sync = Components.CreateStatusIndicator(header, "inactive", "Sync: starting")
-	header.Sync:SetPoint("TOPRIGHT", -30, -4)
+	header.Sync.maxWidth = ns.Layout.HEADER_STATUS_WIDTH
+	header.Sync:SetPoint("TOPRIGHT", -buttons.statusInset, -4)
 	header.Sync:EnableMouse(true)
 	Components.SetTooltip(header.Sync, "Sync", "Guild data sharing between members who are online.")
 	header.Sync:SetScript("OnEnter", function(self)
@@ -53,6 +63,7 @@ function Header.Create(parent)
 	header.Sync:SetScript("OnLeave", Components.HideTooltip)
 
 	header.Access = Components.CreateStatusIndicator(header, "inactive", "")
+	header.Access.maxWidth = ns.Layout.HEADER_STATUS_WIDTH
 	header.Access:SetPoint("TOPRIGHT", header.Sync, "BOTTOMRIGHT", 0, -6)
 	header.Access:EnableMouse(true)
 	header.Access:SetScript("OnEnter", function(self)
@@ -97,7 +108,7 @@ function Header.Refresh(header)
 	local name = Theme.ClassColored(ns.Roster.PlayerName(), classFile)
 
 	local guild = ns.GuildInfo.Get()
-	local rank = guild.rankName and ("  " .. Theme.Gold(guild.rankName)) or ""
+	local rank = guild.rankName and ("  " .. Theme.Accent(guild.rankName)) or ""
 	header.Character:SetText(("%s%s  %s"):format(name, rank, Theme.Muted(("Level %s %s"):format(ns.SafeText(level), ns.SafeText(className, "")))))
 
 	if not guild.inGuild then
@@ -109,7 +120,7 @@ function Header.Refresh(header)
 		if guild.total then
 			counts = Theme.Muted(("  %d members, %s online"):format(guild.total, ns.SafeText(guild.online, "?")))
 		end
-		header.Guild:SetText(("%s%s"):format(Theme.Gold("<" .. guild.name .. ">"), counts))
+		header.Guild:SetText(("%s%s"):format(Theme.Accent("<" .. guild.name .. ">"), counts))
 	end
 
 	local label, kind = ns.Permissions.Label()

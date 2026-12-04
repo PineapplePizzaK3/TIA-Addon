@@ -33,34 +33,35 @@ end
 Layout.DEFAULTS = {
 	version = 1,
 	window = { width = 900, height = 660, showFooter = true },
+	style = { borderSize = 1 },
 	colors = {
-		background = rgba(0.06, 0.05, 0.04, 0.96),
-		panel = rgba(0.11, 0.09, 0.07, 0.95),
-		panelInset = rgba(0.08, 0.065, 0.05, 0.95),
-		panelBorder = rgba(0.45, 0.36, 0.2, 1),
-		gold = rgba(0.83, 0.69, 0.22, 1),
-		goldDim = rgba(0.55, 0.45, 0.18, 1),
-		text = rgba(0.92, 0.88, 0.78, 1),
-		textMuted = rgba(0.62, 0.58, 0.5, 1),
-		textDisabled = rgba(0.45, 0.42, 0.36, 1),
-		tabIdle = rgba(0.13, 0.1, 0.08, 1),
-		tabHover = rgba(0.2, 0.16, 0.1, 1),
-		tabSelected = rgba(0.3, 0.22, 0.1, 1),
-		rowStripe = rgba(1, 1, 1, 0.04),
-		rowHover = rgba(0.83, 0.69, 0.22, 0.14),
+		background = rgba(0.02, 0.02, 0.02, 0.98),
+		panel = rgba(0.045, 0.045, 0.045, 0.98),
+		panelInset = rgba(0.01, 0.01, 0.01, 1),
+		panelBorder = rgba(0.2, 0.2, 0.2, 1),
+		accent = rgba(0.78, 0.64, 0.28, 1),
+		accentDim = rgba(0.4, 0.33, 0.15, 1),
+		text = rgba(0.9, 0.9, 0.9, 1),
+		textMuted = rgba(0.6, 0.6, 0.6, 1),
+		textDisabled = rgba(0.38, 0.38, 0.38, 1),
+		tabIdle = rgba(0.07, 0.07, 0.07, 1),
+		tabHover = rgba(0.13, 0.13, 0.13, 1),
+		tabSelected = rgba(0.11, 0.095, 0.05, 1),
+		rowStripe = rgba(1, 1, 1, 0.03),
+		rowHover = rgba(0.78, 0.64, 0.28, 0.12),
 		warning = rgba(1, 0.7, 0.28, 1),
-		dropdownList = rgba(0.07, 0.058, 0.045, 0.98),
+		dropdownList = rgba(0.03, 0.03, 0.03, 0.99),
 	},
 	status = {
 		ok = rgba(0.35, 0.8, 0.4, 1),
 		warning = rgba(1, 0.7, 0.28, 1),
 		error = rgba(0.9, 0.3, 0.28, 1),
-		inactive = rgba(0.5, 0.48, 0.44, 1),
+		inactive = rgba(0.5, 0.5, 0.5, 1),
 		loading = rgba(0.95, 0.8, 0.35, 1),
-		locked = rgba(0.55, 0.45, 0.18, 1),
-		empty = rgba(0.45, 0.42, 0.36, 1),
+		locked = rgba(0.4, 0.33, 0.15, 1),
+		empty = rgba(0.38, 0.38, 0.38, 1),
 	},
-	textColors = { gold = "d4af37", muted = "9e9480", text = "ebe0c7", warning = "ffb347" },
+	textColors = { accent = "c7a347", muted = "999999", text = "e6e6e6", warning = "ffb347" },
 	fonts = {
 		large = "GameFontNormalLarge",
 		normal = "GameFontNormal",
@@ -83,8 +84,11 @@ Layout.DEFAULTS = {
 		headingHeight = 44,
 		footerX = 20,
 		footerY = 18,
+		headerButtonSize = 22,
+		headerButtonGap = 4,
+		windowButtonInset = 6,
 	},
-	header = { logoText = "TIA" },
+	header = { logoText = "TIA", settingsIcon = "Interface\\WorldMap\\GEAR_64GREY" },
 	dropdown = { rowHeight = 22, maxRows = 10, minWidth = 120, padding = 3, strata = "FULLSCREEN_DIALOG" },
 	alert = {
 		anchor = "CENTER",
@@ -106,7 +110,7 @@ Layout.DEFAULTS = {
 	minimap = {
 		size = 32,
 		iconSize = 22,
-		borderWidth = 2,
+		borderWidth = 1,
 		defaultAngle = 225,
 		radiusOffset = 5,
 		fallbackRadius = 105,
@@ -114,9 +118,11 @@ Layout.DEFAULTS = {
 		frameLevel = 8,
 		icon = "Interface\\Icons\\ACHIEVEMENT_GUILDPERK_MOBILEBANKING",
 		iconTrim = 0.08,
-		borderColor = rgba(0.55, 0.45, 0.18, 1),
-		backgroundColor = rgba(0.06, 0.05, 0.04, 1),
-		highlightColor = rgba(1, 1, 1, 0.25),
+		iconColor = rgba(0, 0, 0, 1),
+		iconDesaturate = true,
+		borderColor = rgba(0.3, 0.3, 0.3, 1),
+		backgroundColor = rgba(0.85, 0.85, 0.85, 1),
+		highlightColor = rgba(1, 1, 1, 0.35),
 	},
 	tabs = {
 		{ key = "overview", label = "Overview", visible = true },
@@ -126,14 +132,13 @@ Layout.DEFAULTS = {
 		{ key = "announcements", label = "Announcements", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
-		{ key = "settings", label = "Settings", visible = true },
 	},
 	pages = {
 		overview = panels(417, {
 			block("stats", "full", 10),
 			block("announcements", "left", 10, 150),
-			block("events", "right", 10, 150, 417),
-			block("links", "full", 10, 96),
+			block("events", "right", 10, 150),
+			block("notice", "full", 10, 60),
 		}),
 		members = panels(450, {
 			block("filters", "full", 10),
@@ -188,7 +193,11 @@ local SPACING_LIMITS = {
 	headingHeight = { 30, 90 },
 	footerX = { 0, 80 },
 	footerY = { 0, 80 },
+	headerButtonSize = { 16, 40 },
+	headerButtonGap = { 0, 20 },
+	windowButtonInset = { 0, 30 },
 }
+local STYLE_LIMITS = { borderSize = { 1, 4 } }
 local ALERT_LIMITS = {
 	x = { -2000, 2000 },
 	y = { -1200, 1200 },
@@ -317,6 +326,8 @@ local function mergeColors(defaults, given, name)
 	return out
 end
 
+local LEGACY_TAB = "settings"
+
 local function mergeTabs(given)
 	local known, out, seen = {}, {}, {}
 	for _, info in ipairs(Layout.DEFAULTS.tabs) do
@@ -325,9 +336,11 @@ local function mergeTabs(given)
 	if type(given) == "table" then
 		for index, info in ipairs(given) do
 			local path = "tabs[" .. index .. "]"
-			if type(info) ~= "table" or not known[info.key] or seen[info.key] then
+			-- Settings used to be a tab; it is now the header button, so an old entry is ignored.
+			local legacy = type(info) == "table" and info.key == LEGACY_TAB
+			if not legacy and (type(info) ~= "table" or not known[info.key] or seen[info.key]) then
 				problem(path)
-			else
+			elseif not legacy then
 				seen[info.key] = true
 				out[#out + 1] = {
 					key = info.key,
@@ -484,9 +497,10 @@ local function mergeMinimap(defaults, given)
 		end
 		out.iconSize = math.max(8, room)
 	end
-	for _, key in ipairs({ "borderColor", "backgroundColor", "highlightColor" }) do
+	for _, key in ipairs({ "borderColor", "backgroundColor", "highlightColor", "iconColor" }) do
 		out[key] = color(given[key], "minimap." .. key, defaults[key])
 	end
+	out.iconDesaturate = boolean(given.iconDesaturate, "minimap.iconDesaturate", defaults.iconDesaturate)
 	return out
 end
 
@@ -554,7 +568,24 @@ function Layout.Resolve(settings)
 	end
 
 	local header = section(settings, "header")
-	out.header = { logoText = text(header.logoText, "header.logoText", defaults.header.logoText, 6) }
+	out.header = {
+		logoText = text(header.logoText, "header.logoText", defaults.header.logoText, 6),
+		settingsIcon = text(header.settingsIcon, "header.settingsIcon", defaults.header.settingsIcon, 200),
+	}
+	if not out.header.settingsIcon:match("%S") then
+		problem("header.settingsIcon")
+		out.header.settingsIcon = defaults.header.settingsIcon
+	end
+
+	out.style = {}
+	local style = section(settings, "style")
+	for key, fallback in pairs(defaults.style) do
+		out.style[key] = number(style[key], STYLE_LIMITS[key], "style." .. key, fallback)
+		if out.style[key] % 1 ~= 0 then
+			problem("style." .. key)
+			out.style[key] = fallback
+		end
+	end
 
 	out.dropdown = mergeDropdown(defaults.dropdown, section(settings, "dropdown"))
 
@@ -600,13 +631,34 @@ function Layout.Page(key)
 	return Layout.settings.pages[key]
 end
 
+-- Size of the area a tab's blocks are placed in, from the tokens alone: the window minus its
+-- padding, header, tab bar and footer room, minus the page inset on every side. It mirrors the
+-- anchors built in UI/MainWindow.lua, UI/Header.lua and UI/Navigation.lua; the 1 pixel divider
+-- under the header is not counted, so the figure is at most one pixel too generous.
+function Layout.PageBounds(settings)
+	settings = settings or Layout.settings
+	local window, spacing = settings.window, settings.spacing
+	local top = spacing.windowPadding + spacing.headerHeight + 6 + spacing.headerGap + spacing.tabHeight + spacing.contentGap
+	return {
+		width = window.width - 2 * spacing.windowPadding - 2 * spacing.pageInset,
+		height = window.height - top - spacing.contentBottom - 2 * spacing.pageInset,
+	}
+end
+
+-- Smallest size a clamped block keeps, and the narrowest the left column is squeezed to.
+local MIN_BLOCK = 40
+local MIN_COLUMN = 100
+
 -- Pure placement plan for a tab's blocks. Coordinates are offsets from the container's top
 -- left; width nil means "to the right edge", height nil means "to the bottom edge".
 -- `heights` gives the own height of blocks that have no height setting.
+-- `bounds` ({ width, height }, normally Layout.PageBounds()) keeps every block inside the
+-- container: widths and heights are cut to what is left and the left column gives way to the
+-- right one. Without bounds nothing is clamped.
 -- Rules: "full" blocks span the width. Consecutive left/right blocks form a band: each column
 -- stacks downwards from the band's top; a column alone in its band takes the whole width.
 -- "fill" reaches the bottom only for the last block of a column in the last band.
-function Layout.Plan(page, heights, startY)
+function Layout.Plan(page, heights, startY, bounds)
 	local rows, current = {}, nil
 	for _, info in ipairs(page.blocks) do
 		if info.visible then
@@ -623,9 +675,38 @@ function Layout.Plan(page, heights, startY)
 		end
 	end
 
+	local maxWidth = bounds and bounds.width
+	local maxHeight = bounds and bounds.height
+
 	local function ownHeight(info)
 		local value = heights and heights[info.key]
 		return (type(value) == "number" and value > 0) and value or FILL_FALLBACK_HEIGHT
+	end
+
+	local function fitWidth(x, width)
+		if maxWidth and width then
+			return math.max(1, math.min(width, maxWidth - x))
+		end
+		return width
+	end
+
+	local function fitTop(y)
+		if maxHeight then
+			return math.max(0, math.min(y, maxHeight - MIN_BLOCK))
+		end
+		return y
+	end
+
+	local function fitHeight(y, height)
+		if maxHeight and height then
+			return math.max(1, math.min(height, maxHeight - y))
+		end
+		return height
+	end
+
+	local leftWidth = page.leftWidth
+	if maxWidth then
+		leftWidth = math.min(leftWidth, maxWidth - page.columnGap - MIN_COLUMN)
 	end
 
 	local plan = {}
@@ -634,37 +715,40 @@ function Layout.Plan(page, heights, startY)
 		local last = rowIndex == #rows
 		if row.full then
 			local info = row.full
-			y = y + info.gap
+			y = fitTop(y + info.gap)
 			local height = info.height
 			if height == "fill" then
 				height = not last and FILL_FALLBACK_HEIGHT or nil
 			elseif height == nil then
 				height = ownHeight(info)
 			end
-			plan[#plan + 1] = { key = info.key, x = 0, y = y, width = info.width, height = height }
+			height = fitHeight(y, height)
+			plan[#plan + 1] = { key = info.key, x = 0, y = y, width = fitWidth(0, info.width), height = height }
 			y = y + (height or 0)
 		else
-			local top = y + row.gap
+			local top = fitTop(y + row.gap)
 			local bottom = top
 			local hasLeft, hasRight = #row.left > 0, #row.right > 0
 			for _, side in ipairs({ "left", "right" }) do
 				local stack = row[side]
-				local x = (side == "right" and hasLeft) and (page.leftWidth + page.columnGap) or 0
+				local x = (side == "right" and hasLeft) and (leftWidth + page.columnGap) or 0
 				local cursor = top
 				for index, info in ipairs(stack) do
 					if index > 1 then
-						cursor = cursor + info.gap
+						cursor = fitTop(cursor + info.gap)
 					end
 					local width = info.width
 					if side == "left" and width == nil and hasRight then
-						width = page.leftWidth
+						width = leftWidth
 					end
+					width = fitWidth(x, width)
 					local height = info.height
 					if height == "fill" then
 						height = not (last and index == #stack) and FILL_FALLBACK_HEIGHT or nil
 					elseif height == nil then
 						height = ownHeight(info)
 					end
+					height = fitHeight(cursor, height)
 					plan[#plan + 1] = { key = info.key, x = x, y = cursor, width = width, height = height }
 					cursor = cursor + (height or 0)
 				end
@@ -674,6 +758,102 @@ function Layout.Plan(page, heights, startY)
 		end
 	end
 	return plan
+end
+
+-- Widest a single control (button, edit box, dropdown) may be so that it fits inside the
+-- narrowest block of any page with the panel padding on both sides. Components and Forms clamp
+-- their widths to this, so an over-wide fixed width in a module cannot push past a panel.
+local PANEL_PADDING = 12
+Layout.PANEL_PADDING = PANEL_PADDING
+
+function Layout.MaxControlWidth(settings, pages)
+	settings = settings or Layout.settings
+	pages = pages or settings.pages
+	local bounds = Layout.PageBounds(settings)
+	local narrowest = bounds.width
+	for _, page in pairs(pages) do
+		for _, spot in ipairs(Layout.Plan(page, nil, settings.spacing.headingHeight, bounds)) do
+			narrowest = math.min(narrowest, spot.width or (bounds.width - spot.x))
+		end
+	end
+	return math.max(40, narrowest - 2 * PANEL_PADDING)
+end
+
+-- Widths for a row of tab buttons so the row (with `gap` between buttons) fits in `available`
+-- pixels. Buttons narrower than their fair share keep their width; the rest share what is left.
+-- Returns a new array; the input is not changed.
+function Layout.FitTabWidths(widths, available, gap)
+	local count = #widths
+	local out = {}
+	for index, width in ipairs(widths) do
+		out[index] = width
+	end
+	local total = (count - 1) * gap
+	for _, width in ipairs(widths) do
+		total = total + width
+	end
+	if count == 0 or total <= available then
+		return out
+	end
+	local remaining = available - (count - 1) * gap
+	local fixed = {}
+	local open = count
+	local changed = true
+	while changed and open > 0 do
+		changed = false
+		local share = remaining / open
+		for index, width in ipairs(widths) do
+			if not fixed[index] and width <= share then
+				fixed[index] = true
+				remaining = remaining - width
+				open = open - 1
+				changed = true
+			end
+		end
+	end
+	local share = open > 0 and math.max(1, math.floor(remaining / open)) or 0
+	for index in ipairs(widths) do
+		if not fixed[index] then
+			out[index] = share
+		end
+	end
+	return out
+end
+
+-- Width of the tab bar: the window minus its padding on both sides.
+function Layout.TabBarWidth(settings)
+	settings = settings or Layout.settings
+	return settings.window.width - 2 * settings.spacing.windowPadding
+end
+
+-- Space kept for the Sync and Access indicators at the right end of the header text.
+local HEADER_STATUS_WIDTH = 170
+Layout.HEADER_STATUS_WIDTH = HEADER_STATUS_WIDTH
+
+-- Where the two window-corner buttons sit, as pixel offsets from the window's top right corner
+-- (positive = inward / downward): the close button in the corner and the Settings gear to its
+-- left, `windowButtonInset` from the edge and `headerButtonGap` apart. `reserved` is how far from
+-- the window's right edge the header content must stop so nothing runs under them, and
+-- `textWidth` the width left for the title and guild lines (the status indicators have their
+-- own room).
+function Layout.HeaderButtons(settings)
+	settings = settings or Layout.settings
+	local spacing = settings.spacing
+	local size, gap, inset = spacing.headerButtonSize, spacing.headerButtonGap, spacing.windowButtonInset
+	local close = { right = inset, left = inset + size }
+	local gear = { right = close.left + gap, left = close.left + gap + size }
+	local reserved = gear.left + gap
+	local headerWidth = settings.window.width - 2 * spacing.windowPadding
+	return {
+		size = size,
+		top = inset,
+		close = close,
+		settings = gear,
+		reserved = reserved,
+		-- Distance from the header's right edge (the window padding in) to keep clear.
+		statusInset = math.max(0, reserved - spacing.windowPadding),
+		textWidth = math.max(100, headerWidth - spacing.logoSize - 12 - HEADER_STATUS_WIDTH - math.max(0, reserved - spacing.windowPadding)),
+	}
 end
 
 -- Places the frames of a tab's blocks (frames[key]) inside `container`, starting `startY`
@@ -693,7 +873,7 @@ function Layout.Arrange(container, pageKey, frames, startY)
 			end
 		end
 	end
-	for _, spot in ipairs(Layout.Plan(page, heights, startY)) do
+	for _, spot in ipairs(Layout.Plan(page, heights, startY, Layout.PageBounds())) do
 		local frame = frames[spot.key]
 		if frame then
 			frame:ClearAllPoints()

@@ -15,14 +15,34 @@ local tabButtons = {}
 local pages = {}
 local host
 local selectedKey
+local lastTabKey
+local settingsButton
+
+local SETTINGS_KEY = ns.Config.SETTINGS_PAGE.key
+
+-- Every page that can be shown: the visible tabs, then the Settings page (which has no tab; it is
+-- opened by the gear button in the window header).
+local function allPages()
+	local list = {}
+	for _, info in ipairs(ns.Layout.Tabs()) do
+		list[#list + 1] = info
+	end
+	list[#list + 1] = ns.Config.SETTINGS_PAGE
+	return list
+end
 
 local function findTab(key)
-	for _, info in ipairs(ns.Layout.Tabs()) do
+	for _, info in ipairs(allPages()) do
 		if info.key == key then
 			return info
 		end
 	end
 	return nil
+end
+
+-- The header's Settings button; it is drawn as selected while the Settings page is open.
+function Navigation.SetSettingsButton(button)
+	settingsButton = button
 end
 
 function Navigation.RegisterModule(key, definition)
@@ -32,6 +52,11 @@ end
 -- Built page for a tab key, or nil before it was first opened (used by tests).
 function Navigation.GetPage(key)
 	return pages[key]
+end
+
+-- The button of a tab (used by tests and diagnostics).
+function Navigation.GetTabButton(key)
+	return tabButtons[key]
 end
 
 function Navigation.GetSelected()
@@ -56,6 +81,7 @@ local function ensurePage(info)
 	end
 
 	page = CreateFrame("Frame", nil, host)
+	Theme.ClipChildren(page)
 	local inset = Theme.spacing.pageInset
 	page:SetPoint("TOPLEFT", host, "TOPLEFT", inset, -inset)
 	page:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -inset, inset)
@@ -100,19 +126,40 @@ function Navigation.Show(key)
 		return
 	end
 	selectedKey = key
-	for _, tabInfo in ipairs(ns.Layout.Tabs()) do
-		local page = pages[tabInfo.key]
-		if tabInfo.key ~= key and page then
+	if key ~= SETTINGS_KEY then
+		lastTabKey = key
+	end
+	for _, pageInfo in ipairs(allPages()) do
+		local page = pages[pageInfo.key]
+		if pageInfo.key ~= key and page then
 			page:Hide()
 		end
-		if tabButtons[tabInfo.key] then
-			tabButtons[tabInfo.key]:SetSelected(tabInfo.key == key)
+		if tabButtons[pageInfo.key] then
+			tabButtons[pageInfo.key]:SetSelected(pageInfo.key == key)
 		end
+	end
+	if settingsButton then
+		settingsButton:SetSelected(key == SETTINGS_KEY)
 	end
 	local page = ensurePage(info)
 	page:Show()
 	refreshTabLocks()
 	refreshPage(info)
+end
+
+-- The gear button in the header: opens the Settings page, or, when it is already open, returns to
+-- the tab that was open before (the first tab if none was).
+function Navigation.ToggleSettings()
+	if selectedKey == SETTINGS_KEY then
+		local back = lastTabKey and findTab(lastTabKey) and lastTabKey or ns.Layout.Tabs()[1].key
+		Navigation.Show(back)
+	else
+		Navigation.Show(SETTINGS_KEY)
+	end
+end
+
+function Navigation.IsSettingsOpen()
+	return selectedKey == SETTINGS_KEY
 end
 
 -- Re-reads game data for the visible tab and the officer locks on the tab bar.
@@ -147,8 +194,10 @@ function Navigation.CreateTabBar(parent, anchor)
 	bar:SetHeight(spacing.tabHeight)
 
 	local previous
+	local created = {}
 	for _, info in ipairs(ns.Layout.Tabs()) do
 		local button = Components.CreateTabButton(bar, info.label)
+		created[#created + 1] = button
 		if previous then
 			button:SetPoint("LEFT", previous, "RIGHT", spacing.tabGap, 0)
 		else
@@ -165,6 +214,18 @@ function Navigation.CreateTabBar(parent, anchor)
 		end)
 		tabButtons[key] = button
 		previous = button
+	end
+
+	-- Labels that would push the row past the window are shrunk and cut with "...".
+	local widths = {}
+	for index, button in ipairs(created) do
+		widths[index] = button.naturalWidth
+	end
+	local fitted = ns.Layout.FitTabWidths(widths, ns.Layout.TabBarWidth(), spacing.tabGap)
+	for index, button in ipairs(created) do
+		if fitted[index] < widths[index] then
+			button:SetFittedWidth(fitted[index])
+		end
 	end
 	return bar
 end
