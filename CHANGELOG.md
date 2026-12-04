@@ -1,5 +1,16 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (black flat style, Settings gear, professions detection)
+
+- **Squared flat black style.** Square corners, 1 pixel borders (`style.borderSize`), a plain flat backdrop and a black palette with one muted gold accent for every frame; no Blizzard decorative textures. Clear idle, hover, selected and disabled states. All of it comes from the tokens in `UI/Layout.lua`, validated in `UI/LayoutEngine.lua`.
+- **Minimap button** is a square with a black icon (`minimap.iconColor`, `iconDesaturate`) on a light background and grey border; the round mask is gone.
+- **Nothing exceeds the window.** `Layout.Plan` clamps blocks to the page, controls are limited to the narrowest panel, tab widths are fitted to the window, titles and names are single line and cut with "..." (full text in a tooltip), dropdown lists stay inside the window (`Dropdown.Fit`), the alert is clamped to the screen and shrinks its font. Fixed the Overview events panel crossing the right edge and the Professions form overflowing its panel.
+- **Overview:** the Quick links panel and its tokens are removed; a Notices panel replaces it.
+- **Settings is no longer a tab.** A gear button left of the X in the header opens the Settings page; a second click or any tab goes back. The gear uses a texture file (`header.settingsIcon`), then an atlas, then a drawn gear. `/tia settings`, the minimap right-click and the compartment open the same page. Seven tabs remain.
+- **Professions are detected automatically** from `GetProfessions`/`GetProfessionInfo` (then `C_SkillInfo`), all through `pcall`, on login, entering the world, `SKILL_LINES_CHANGED` and `TRADE_SKILL_LIST_UPDATE`. Records gain optional `maxSkill` and `source` fields (no schema bump; old records read as manual). The tab labels "Detectado automaticamente" or "Manual"; manual entry stays as a fallback and for speciality and services. Nothing is deleted automatically. A **Detect now** button re-reads the client.
+- `/tia diag` prints the Settings icon source and the profession API state.
+- 34 new offline tests (182 in total); luacheck clean. Not tested in game: see README section 16.
+
 ## Unreleased (minimap quick access)
 
 - The addon now has an icon and a tooltip in the minimap addon list (Addon Compartment): TOC `IconTexture`, `AddonCompartmentFuncOnEnter` and `AddonCompartmentFuncOnLeave` next to the existing click function. Left-click toggles the window; right-click opens the Settings tab (right-click on the list entry is untested).

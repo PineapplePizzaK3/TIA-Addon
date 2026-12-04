@@ -108,6 +108,7 @@ local function createOfficerRank(page, parent)
 	panel.Info:SetJustifyH("LEFT")
 	panel.Info:SetJustifyV("TOP")
 	panel.Info:SetHeight(48)
+	Theme.LimitLines(panel.Info, 3)
 	panel.Info:SetText("Other members' computers accept officer data (announcements, events, templates) only from ranks they believe are officers. Addon messages cannot prove who sent them, so this decision uses the guild roster. The guild master sets the limit here.")
 
 	local last = keyValues(panel, { "Trust mode", "Your account" }, panel.Info, 90)
@@ -191,6 +192,7 @@ local function createTools(page, parent)
 	panel.Counts:SetJustifyH("LEFT")
 	panel.Counts:SetJustifyV("TOP")
 	panel.Counts:SetHeight(30)
+	Theme.LimitLines(panel.Counts, 2)
 
 	panel.Rejected = Theme.CreateText(panel, Theme.fonts.small, colors.textMuted)
 	panel.Rejected:SetPoint("TOPLEFT", panel.Counts, "BOTTOMLEFT", 0, -6)
@@ -198,6 +200,7 @@ local function createTools(page, parent)
 	panel.Rejected:SetJustifyH("LEFT")
 	panel.Rejected:SetJustifyV("TOP")
 	panel.Rejected:SetHeight(48)
+	Theme.LimitLines(panel.Rejected, 3)
 
 	panel.Diag = Components.CreateButton(panel, "Diagnostics", {
 		width = 100,

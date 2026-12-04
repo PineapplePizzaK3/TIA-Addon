@@ -19,12 +19,12 @@ local START = 1000
 local NOOP_METHODS = [[
 SetPoint ClearAllPoints SetSize SetWidth SetHeight SetFrameStrata SetToplevel SetClampedToScreen
 SetMovable EnableMouse RegisterForDrag StartMoving StopMovingOrSizing SetBackdrop SetBackdropColor
-SetBackdropBorderColor SetTextColor SetJustifyH SetJustifyV SetColorTexture SetAllPoints SetOwner
+SetBackdropBorderColor SetTextColor SetJustifyH SetJustifyV SetAllPoints SetOwner
 AddLine SetFontObject SetAutoFocus SetTextInsets SetMultiLine SetMaxLetters SetClipsChildren
-EnableMouseWheel SetAlpha SetFocus ClearFocus HighlightText SetCursorPosition SetNumeric SetVerticalScroll
-SetScrollChild SetVertexColor SetHeightPixels SetFrameLevel SetEnabled SetWordWrap SetMaxLines
+EnableMouseWheel SetFocus ClearFocus HighlightText SetCursorPosition SetNumeric SetVerticalScroll
+SetScrollChild SetHeightPixels SetFrameLevel SetEnabled
 SetNonSpaceWrap SetShown SetPropagateKeyboardInput SetHitRectInsets SetID SetParent SetTexCoord
-SetFont EnableKeyboard
+EnableKeyboard
 ]]
 
 local function split(list)
@@ -78,7 +78,14 @@ function Frame:IsVisible()
 	end
 	return true
 end
-function Frame:RegisterEvent(event) self._events[event] = true end
+function Frame:SetAlpha(value) self._alpha = value end
+function Frame:GetAlpha() return self._alpha or 1 end
+function Frame:RegisterEvent(event)
+	if self._client and self._client.unknownEvents and self._client.unknownEvents[event] then
+		error("fake client: unknown event " .. tostring(event), 0)
+	end
+	self._events[event] = true
+end
 function Frame:UnregisterEvent(event) self._events[event] = nil end
 function Frame:RegisterForClicks() end
 function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
@@ -86,7 +93,31 @@ function Frame:SetPoint(...)
 	self._points = self._points + 1
 	self._lastPoint = { ... }
 end
-function Frame:SetTexture(path) self._texture = path end
+-- A path listed in client.missingTextures does not exist: SetTexture leaves no texture behind
+-- (what GetTexture answers for a missing file is unverified on Forever; the addon checks both).
+function Frame:SetTexture(path)
+	local client = self._client
+	if client and client.missingTextures and client.missingTextures[path] then
+		self._texture = nil
+		return
+	end
+	self._texture = path
+end
+function Frame:GetTexture() return self._texture end
+function Frame:SetAtlas(name)
+	local client = self._client
+	if client and client.atlasFails then
+		error("fake client: SetAtlas refused", 0)
+	end
+	self._atlas = name
+end
+function Frame:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
+function Frame:SetDesaturated(value) self._desaturated = value end
+function Frame:SetVertexColor(r, g, b, a) self._vertex = { r, g, b, a } end
+function Frame:IsTruncated() return self._width ~= nil and (6 * #self._text) > self._width end
+function Frame:SetFont(file, size, flags) self._font = { file, size, flags } end
+function Frame:SetWordWrap(value) self._wordWrap = value end
+function Frame:SetMaxLines(value) self._maxLines = value end
 function Frame:SetMask(path)
 	if self._client and self._client.maskFails then
 		error("fake client: SetMask refused", 0)
@@ -97,6 +128,9 @@ function Frame:GetStringWidth() return 6 * #self._text end
 function Frame:GetStringHeight() return 12 end
 function Frame:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
 function Frame:GetBottom() return self._bottom end
+function Frame:GetLeft() return self._left end
+function Frame:GetRight() return self._right end
+function Frame:GetTop() return self._top end
 function Frame:GetWidth() return self._width or 100 end
 function Frame:GetHeight() return self._height or 20 end
 function Frame:SetWidth(w) self._width = w end
@@ -112,7 +146,9 @@ function Frame:GetNumLines() return 1 end
 function Frame:HasFocus() return self._focused == true end
 function Frame:GetVerticalScroll() return self._scroll or 0 end
 function Frame:CreateFontString(_, _, _)
-	return Frame:new(self._world, "FontString", nil, self)
+	local text = Frame:new(self._world, "FontString", nil, self)
+	text._client = self._client
+	return text
 end
 function Frame:CreateTexture()
 	local texture = Frame:new(self._world, "Texture", nil, self)
@@ -256,7 +292,12 @@ local ENUM_SEND = {
 --          channels ({ {id, name} }), restricted, noOfficerApi,
 --          noZoneApi (no C_PvP.GetZonePVPInfo),
 --          afterFile (function(path, ns) called after each addon file loads), noMinimap (no Minimap
---          frame), compartment (AddonCompartmentFrame exists), maskFails (Texture:SetMask raises)
+--          frame), compartment (AddonCompartmentFrame exists), maskFails (Texture:SetMask raises),
+--          missingTextures ({ [path] = true }: those files do not exist), atlases ({ [name] = true }:
+--          atlases C_Texture.GetAtlasInfo knows), atlasFails (Texture:SetAtlas raises),
+--          professionApi ("both" (default), "book", "skillinfo" or "none": which profession APIs
+--          exist), skills (the character's skill lines, see client.skills below), skillApiFails
+--          ({ book = true, skillinfo = true }: that API raises)
 function World:NewClient(options)
 	options = options or {}
 	local client = setmetatable({
@@ -281,6 +322,11 @@ function World:NewClient(options)
 		repoDir = options.repoDir,
 		afterFile = options.afterFile,
 		maskFails = options.maskFails,
+		missingTextures = options.missingTextures,
+		atlasFails = options.atlasFails,
+		skills = options.skills or {},
+		unknownEvents = options.unknownEvents,
+		skillApiFails = options.skillApiFails or {},
 		widgets = nil,
 	}, Client)
 	self.clients[#self.clients + 1] = client
@@ -325,6 +371,7 @@ function Client:_buildEnvironment(options)
 		return widget
 	end
 	env.UIParent = newWidget("Frame", "UIParent")
+	env.UIParent._width, env.UIParent._height = 1920, 1080
 	env.GameTooltip = newWidget("GameTooltip", "GameTooltip")
 	-- client.tooltip records what the last tooltip showed: { owner, anchor, title, lines, shown }.
 	function env.GameTooltip.SetOwner(_, owner, anchor) client.tooltip = { owner = owner, anchor = anchor, lines = {}, shown = false } end
@@ -356,6 +403,46 @@ function Client:_buildEnvironment(options)
 	env.GetTime = function() return world.now end
 	env.time = function(t) if t then return os.time(t) end return world:Epoch() end
 	env.GetServerTime = function() return world:Epoch() end
+	if not options.noAtlasApi then
+		env.C_Texture = { GetAtlasInfo = function(name) return options.atlases and options.atlases[name] and { width = 32, height = 32 } or nil end }
+	end
+	-- client.skills = { { name, skillID, rank, maxRank, kind = "primary"|"secondary"|"other"|"header" } }:
+	-- GetProfessions/GetProfessionInfo list the primary and secondary ones (the Forever ProfessionsBook
+	-- call order), C_SkillInfo lists them all as tables with the SkillInfoDocumentation field names.
+	local professionApi = options.professionApi or "both"
+	if professionApi == "both" or professionApi == "book" then
+		env.GetProfessions = function()
+			if client.skillApiFails.book then error("fake client: GetProfessions raised", 0) end
+			local indexes = {}
+			for index, skill in ipairs(client.skills) do
+				if skill.kind == "primary" or skill.kind == "secondary" then
+					indexes[#indexes + 1] = index
+				end
+			end
+			return indexes[1], indexes[2], indexes[3], indexes[4], indexes[5]
+		end
+		env.GetProfessionInfo = function(index)
+			local skill = client.skills[index]
+			if not skill then error("fake client: bad profession index", 0) end
+			return skill.name, "Interface\\Icons\\Trade", skill.rank, skill.maxRank, 0, 0, skill.skillID
+		end
+	end
+	if professionApi == "both" or professionApi == "skillinfo" then
+		env.C_SkillInfo = {
+			GetNumSkillLines = function()
+				if client.skillApiFails.skillinfo then error("fake client: GetNumSkillLines raised", 0) end
+				return #client.skills
+			end,
+			GetSkillLineInfo = function(index)
+				local skill = client.skills[index]
+				if not skill then return nil end
+				return {
+					skillID = skill.skillID, name = skill.name, isHeader = skill.kind == "header",
+					rank = skill.rank, maxRank = skill.maxRank, parentSkillLineID = 0,
+				}
+			end,
+		}
+	end
 	env.C_AddOns = { GetAddOnMetadata = function() return "test" end }
 	env.C_Timer = {
 		After = function(seconds, fn) world:After(seconds, fn) end,
