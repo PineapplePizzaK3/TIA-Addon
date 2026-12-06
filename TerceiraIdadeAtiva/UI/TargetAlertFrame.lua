@@ -30,10 +30,45 @@ local function applyFontSize(fontString, size)
 	end
 end
 
+-- Never wider or taller than the screen (the Layout.lua limits allow up to 1600 x 300).
+local SCREEN_MARGIN = 20
+
+local function fittedSize(layout)
+	local width, height = layout.width, layout.height
+	local ok, screenWidth, screenHeight = pcall(function()
+		return UIParent:GetWidth(), UIParent:GetHeight()
+	end)
+	if ok and type(screenWidth) == "number" and screenWidth > 0 then
+		width = math.min(width, math.max(100, screenWidth - 2 * SCREEN_MARGIN))
+	end
+	if ok and type(screenHeight) == "number" and screenHeight > 0 then
+		height = math.min(height, math.max(20, screenHeight - 2 * SCREEN_MARGIN))
+	end
+	return width, height
+end
+
+local baseFontSize
+
+-- The message is one line. If it is wider than the frame its font shrinks (down to a readable
+-- minimum) so the name stays whole; FontString:SetFont is unverified on Forever, and if it does
+-- not work the single-line text is cut with "..." by the client instead.
+local MIN_FONT_SIZE = 12
+
+local function fitText()
+	local text = frame.Text
+	local room = math.max(20, frame:GetWidth() - 24)
+	applyFontSize(text, baseFontSize)
+	local width = text:GetStringWidth() or 0
+	if width > room and baseFontSize and baseFontSize > 0 then
+		applyFontSize(text, math.max(MIN_FONT_SIZE, math.floor(baseFontSize * room / width)))
+	end
+end
+
 local function build()
 	local layout = ns.Layout.settings.alert
 	frame = CreateFrame("Frame", ns.Config.ALERT.FRAME_NAME, UIParent, "BackdropTemplate")
-	frame:SetSize(layout.width, layout.height)
+	frame:SetSize(fittedSize(layout))
+	frame:SetClampedToScreen(true)
 	frame:SetPoint(layout.anchor, UIParent, layout.anchor, layout.x, layout.y)
 	frame:SetFrameStrata(layout.strata)
 	frame:EnableMouse(false)
@@ -41,12 +76,13 @@ local function build()
 		Theme.ApplyBackdrop(frame, "panel", layout.background, layout.border)
 	end
 
-	frame.Text = Theme.CreateText(frame, layout.font, layout.textColor)
+	frame.Text = Theme.SingleLine(Theme.CreateText(frame, layout.font, layout.textColor))
 	frame.Text:SetPoint("TOPLEFT", 12, -8)
 	frame.Text:SetPoint("BOTTOMRIGHT", -12, 8)
 	frame.Text:SetJustifyH("CENTER")
 	frame.Text:SetJustifyV("MIDDLE")
-	applyFontSize(frame.Text, layout.fontSize)
+	baseFontSize = layout.fontSize
+	applyFontSize(frame.Text, baseFontSize)
 	frame:Hide()
 end
 
@@ -78,6 +114,7 @@ function TargetAlertFrame.Show(text, seconds)
 		return false
 	end
 	frame.Text:SetText(text)
+	fitText()
 	startedAt = GetTime()
 	totalSeconds = math.max(0.5, tonumber(seconds) or 4)
 	frame:SetAlpha(alphaAt(0))

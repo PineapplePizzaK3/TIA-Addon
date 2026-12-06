@@ -56,9 +56,9 @@ end
 local function styleButton(button, state)
 	local bg, border, fg
 	if button.disabledState then
-		bg, border, fg = colors.tabIdle, colors.goldDim, colors.textDisabled
+		bg, border, fg = colors.tabIdle, colors.panelBorder, colors.textDisabled
 	elseif state == "hover" then
-		bg, border, fg = colors.tabHover, colors.gold, colors.gold
+		bg, border, fg = colors.tabHover, colors.accent, colors.accent
 	else
 		bg, border, fg = colors.tabIdle, colors.panelBorder, colors.text
 	end
@@ -67,25 +67,62 @@ local function styleButton(button, state)
 	Theme.SetTextColor(button.Label, fg)
 end
 
+-- Label padding inside a button, and the room reserved for the label of a button that has
+-- something else drawn inside (a dropdown arrow).
+local LABEL_PADDING = 6
+
+-- Shows `text` as the button label, cut with "..." when it does not fit. A button without a
+-- tooltip of its own then shows the full text as its tooltip.
+local function setButtonLabel(button, text)
+	button.fullLabel = text
+	local room = (button.labelRoom or ((button.nominalWidth or 120) - 2 * LABEL_PADDING))
+	local cut = Theme.FitText(button.Label, text or "", math.max(1, room))
+	if not button.ownTooltip then
+		button.tooltipTitle = cut and text or nil
+		button.tooltipLines = nil
+	else
+		-- The button's own tooltip stays; a cut label is added to it as a last line.
+		if button.baseTooltipLines == nil then
+			button.baseTooltipLines = button.tooltipLines or false
+		end
+		local lines = {}
+		for _, line in ipairs(button.baseTooltipLines or {}) do
+			lines[#lines + 1] = line
+		end
+		if cut then
+			lines[#lines + 1] = text
+		end
+		button.tooltipLines = #lines > 0 and lines or nil
+	end
+	return cut
+end
+Components.SetButtonLabel = setButtonLabel
+
 -- options: width, height, tooltip (title), tooltipLines, onClick(button)
--- A disabled button stays hoverable so its tooltip can say why it is unavailable.
+-- A disabled button stays hoverable so its tooltip can say why it is unavailable. The width
+-- never exceeds the widest control that fits a panel (Theme.maxControlWidth); a longer label is
+-- cut with "..." and shown in full in the tooltip.
 function Components.CreateButton(parent, label, options)
 	options = options or {}
 	local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	Theme.ApplyBackdrop(button, "panel", colors.tabIdle, colors.panelBorder)
-	button:SetSize(options.width or 120, options.height or 24)
+	button.nominalWidth = Theme.ClampWidth(options.width or 120)
+	button:SetSize(button.nominalWidth, options.height or 24)
 
-	button.Label = Theme.CreateText(button, Theme.fonts.normal, colors.text)
-	button.Label:SetPoint("CENTER")
-	button.Label:SetText(label)
+	button.Label = Theme.SingleLine(Theme.CreateText(button, Theme.fonts.normal, colors.text))
+	button.Label:SetPoint("LEFT", LABEL_PADDING, 0)
+	button.Label:SetPoint("RIGHT", -LABEL_PADDING, 0)
+	button.Label:SetJustifyH("CENTER")
 
 	button.onClick = options.onClick
 	if options.tooltip then
+		button.ownTooltip = true
 		Components.SetTooltip(button, options.tooltip, options.tooltipLines)
 	end
+	setButtonLabel(button, label)
 
 	function button:SetLabel(text)
-		self.Label:SetText(text)
+		setButtonLabel(self, text)
 	end
 
 	-- reason: shown in the tooltip while disabled.
@@ -99,7 +136,7 @@ function Components.CreateButton(parent, label, options)
 		if self.disabledState or not self.onClick then
 			return
 		end
-		ns.SafeCall("button \"" .. tostring(label) .. "\"", self.onClick, self)
+		ns.SafeCall("button \"" .. tostring(self.fullLabel or label) .. "\"", self.onClick, self)
 	end)
 	button:SetScript("OnEnter", function(self)
 		styleButton(self, "hover")
@@ -114,6 +151,145 @@ function Components.CreateButton(parent, label, options)
 	return button
 end
 
+-- Square icon button (the Settings gear and the close button in the window header).
+-- options: size, label (text instead of an icon, e.g. "X"), tooltip, tooltipLines, onClick.
+-- Icons come from Components.ApplyIcon. button:SetSelected(bool) marks the page it opens.
+function Components.CreateIconButton(parent, options)
+	options = options or {}
+	local size = options.size or 22
+	local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	Theme.ApplyBackdrop(button, "panel", colors.tabIdle, colors.panelBorder)
+	button:SetSize(size, size)
+	button.onClick = options.onClick
+	button.ownTooltip = true
+	button.Icon, button.Label = false, false
+	Components.SetTooltip(button, options.tooltip, options.tooltipLines)
+
+	if options.label then
+		button.Label = Theme.SingleLine(Theme.CreateText(button, Theme.fonts.normal, colors.text))
+		button.Label:SetPoint("CENTER", 0, 0)
+		button.Label:SetText(options.label)
+	end
+
+	local function paint(self, hover)
+		local bg, border, fg = colors.tabIdle, colors.panelBorder, colors.text
+		if self.selected then
+			bg, border, fg = colors.tabSelected, colors.accent, colors.accent
+		elseif hover then
+			bg, border, fg = colors.tabHover, colors.accent, colors.accent
+		end
+		self:SetBackdropColor(unpack(bg))
+		self:SetBackdropBorderColor(unpack(border))
+		if self.Label then
+			Theme.SetTextColor(self.Label, fg)
+		end
+		if self.Icon and self.Icon.Tint then
+			self.Icon:Tint(fg)
+		end
+	end
+	button.Paint = paint
+
+	function button:SetSelected(selected)
+		self.selected = selected and true or false
+		paint(self, false)
+	end
+
+	button:SetScript("OnClick", function(self)
+		if self.onClick then
+			ns.SafeCall("icon button", self.onClick, self)
+		end
+	end)
+	button:SetScript("OnEnter", function(self)
+		paint(self, true)
+		Components.ShowTooltip(self)
+	end)
+	button:SetScript("OnLeave", function(self)
+		paint(self, false)
+		Components.HideTooltip()
+	end)
+	paint(button, false)
+	return button
+end
+
+-- Puts an icon on an icon button, choosing the first source the client accepts:
+--   1. the file texture `file` (a Layout.lua token),
+--   2. the atlas `atlas` when C_Texture.GetAtlasInfo knows it,
+--   3. a gear drawn from flat colour squares, which needs no texture at all.
+-- Every call is guarded, so a missing texture can never raise an error. Sets button.iconSource to
+-- "file", "atlas" or "drawn" and returns it. The icon is tinted by button:Paint (hover/selected).
+function Components.ApplyIcon(button, file, atlas)
+	local size = button:GetWidth()
+	local iconSize = math.max(8, (type(size) == "number" and size or 22) - 6)
+
+	local function newTexture()
+		local texture = button:CreateTexture(nil, "ARTWORK")
+		texture:SetSize(iconSize, iconSize)
+		texture:SetPoint("CENTER", 0, 0)
+		return texture
+	end
+
+	local function tintable(texture)
+		function texture:Tint(color)
+			texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+		end
+	end
+
+	local texture = newTexture()
+	if type(file) == "string" and pcall(texture.SetTexture, texture, file) then
+		local ok, current = pcall(texture.GetTexture, texture)
+		if ok and current ~= nil then
+			tintable(texture)
+			button.Icon = texture
+			button.iconSource = "file"
+			button.Paint(button, false)
+			return "file"
+		end
+	end
+
+	local hasAtlas = false
+	if type(atlas) == "string" and C_Texture and C_Texture.GetAtlasInfo then
+		local ok, info = pcall(C_Texture.GetAtlasInfo, atlas)
+		hasAtlas = ok and info ~= nil
+	end
+	if hasAtlas and texture.SetAtlas and pcall(texture.SetAtlas, texture, atlas) then
+		tintable(texture)
+		button.Icon = texture
+		button.iconSource = "atlas"
+		button.Paint(button, false)
+		return "atlas"
+	end
+	texture:Hide()
+
+	-- Drawn gear: a square ring with a tooth on each side and a centre dot.
+	local parts = {}
+	local function bar(width, height, x, y)
+		local part = button:CreateTexture(nil, "ARTWORK")
+		part:SetSize(width, height)
+		part:SetPoint("CENTER", x, y)
+		parts[#parts + 1] = part
+	end
+	local ring, thick = iconSize - 6, 2
+	bar(ring, thick, 0, (ring - thick) / 2)
+	bar(ring, thick, 0, -(ring - thick) / 2)
+	bar(thick, ring, (ring - thick) / 2, 0)
+	bar(thick, ring, -(ring - thick) / 2, 0)
+	bar(thick * 2, thick, 0, ring / 2 + 1)
+	bar(thick * 2, thick, 0, -(ring / 2 + 1))
+	bar(thick, thick * 2, ring / 2 + 1, 0)
+	bar(thick, thick * 2, -(ring / 2 + 1), 0)
+	bar(thick * 2, thick * 2, 0, 0)
+	local drawn = { parts = parts }
+	function drawn:Tint(color)
+		for _, part in ipairs(parts) do
+			part:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+		end
+	end
+	button.Icon = drawn
+	button.iconSource = "drawn"
+	button.Paint(button, false)
+	return "drawn"
+end
+
 -- Tab button with idle / hover / selected / locked states. `locked` only dims the label
 -- (officer-only tab seen by a member); the tab can still be opened to read why.
 function Components.CreateTabButton(parent, label)
@@ -122,20 +298,32 @@ function Components.CreateTabButton(parent, label)
 	Theme.ApplyBackdrop(button, "panel", colors.tabIdle, colors.panelBorder)
 	button:SetHeight(spacing.tabHeight)
 
-	button.Label = Theme.CreateText(button, Theme.fonts.normal, colors.text)
-	button.Label:SetPoint("CENTER")
+	button.Label = Theme.SingleLine(Theme.CreateText(button, Theme.fonts.normal, colors.text))
+	button.Label:SetPoint("LEFT", LABEL_PADDING, 0)
+	button.Label:SetPoint("RIGHT", -LABEL_PADDING, 0)
+	button.Label:SetJustifyH("CENTER")
 	button.Label:SetText(label)
-	button:SetWidth(math.max(spacing.tabMinWidth, (button.Label:GetStringWidth() or 60) + spacing.tabPadding))
+	button.fullLabel = label
+	button.ownTooltip = true
+	-- Natural width; Navigation shrinks it with SetFittedWidth when the row would not fit.
+	button.naturalWidth = math.max(spacing.tabMinWidth, (button.Label:GetStringWidth() or 60) + spacing.tabPadding)
+	button.nominalWidth = button.naturalWidth
+	button:SetWidth(button.naturalWidth)
+
+	function button:SetFittedWidth(width)
+		self.nominalWidth = width
+		self:SetWidth(width)
+		self.labelCut = setButtonLabel(self, self.fullLabel)
+	end
 
 	local function paint(self, hover)
 		local bg = colors.tabIdle
 		local border = colors.panelBorder
 		local fg = colors.text
 		if self.selected then
-			bg, border, fg = colors.tabSelected, colors.gold, colors.gold
+			bg, border, fg = colors.tabSelected, colors.accent, colors.accent
 		elseif self.locked then
 			fg = colors.textDisabled
-			border = colors.goldDim
 		end
 		if hover and not self.selected then
 			bg = colors.tabHover
@@ -174,8 +362,10 @@ end
 function Components.CreatePanel(parent, title)
 	local panel = Theme.CreatePanel(parent)
 	if title then
-		panel.Title = Theme.CreateText(panel, Theme.fonts.normal, colors.gold)
+		panel.Title = Theme.SingleLine(Theme.CreateText(panel, Theme.fonts.normal, colors.accent))
 		panel.Title:SetPoint("TOPLEFT", 12, -10)
+		panel.Title:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+		panel.Title:SetJustifyH("LEFT")
 		panel.Title:SetText(title)
 		panel.Divider = Theme.CreateDivider(panel)
 		panel.Divider:SetPoint("TOPLEFT", panel.Title, "BOTTOMLEFT", 0, -6)
@@ -192,11 +382,13 @@ function Components.CreateModuleHeading(parent, title, description)
 	heading:SetPoint("TOPRIGHT", 0, 0)
 	heading:SetHeight(Theme.spacing.headingHeight)
 
-	heading.Title = Theme.CreateText(heading, Theme.fonts.large, colors.gold)
+	heading.Title = Theme.SingleLine(Theme.CreateText(heading, Theme.fonts.large, colors.accent))
 	heading.Title:SetPoint("TOPLEFT", 0, 0)
+	heading.Title:SetPoint("RIGHT", heading, "RIGHT", 0, 0)
+	heading.Title:SetJustifyH("LEFT")
 	heading.Title:SetText(title)
 
-	heading.Description = Theme.CreateText(heading, Theme.fonts.small, colors.textMuted)
+	heading.Description = Theme.SingleLine(Theme.CreateText(heading, Theme.fonts.small, colors.textMuted))
 	heading.Description:SetPoint("TOPLEFT", heading.Title, "BOTTOMLEFT", 0, -4)
 	heading.Description:SetPoint("RIGHT", heading, "RIGHT", 0, 0)
 	heading.Description:SetJustifyH("LEFT")
@@ -213,17 +405,27 @@ function Components.CreateStatCard(parent, label, width)
 	local card = Theme.CreatePanel(parent)
 	card:SetSize(width or 200, 62)
 
-	card.Label = Theme.CreateText(card, Theme.fonts.small, colors.textMuted)
+	card.Label = Theme.SingleLine(Theme.CreateText(card, Theme.fonts.small, colors.textMuted))
 	card.Label:SetPoint("TOPLEFT", 12, -10)
+	card.Label:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+	card.Label:SetJustifyH("LEFT")
 	card.Label:SetText(label)
 
-	card.Value = Theme.CreateText(card, Theme.fonts.large, colors.text)
+	card.Value = Theme.SingleLine(Theme.CreateText(card, Theme.fonts.large, colors.text))
 	card.Value:SetPoint("TOPLEFT", card.Label, "BOTTOMLEFT", 0, -6)
 	card.Value:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 	card.Value:SetJustifyH("LEFT")
 
+	card:EnableMouse(true)
+	card:SetScript("OnEnter", function(self)
+		Components.ShowTooltip(self)
+	end)
+	card:SetScript("OnLeave", Components.HideTooltip)
+
+	-- The value is one line; a value that is cut shows in full in the card's tooltip.
 	function card:SetValue(text, kind)
 		self.Value:SetText(text)
+		Components.SetTooltip(self, label, text ~= nil and tostring(text) or nil)
 		Theme.SetTextColor(self.Value, kind == "muted" and colors.textMuted or colors.text)
 	end
 	return card
@@ -234,19 +436,27 @@ function Components.CreateKeyValue(parent, label, labelWidth)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetHeight(18)
 
-	row.Label = Theme.CreateText(row, Theme.fonts.small, colors.textMuted)
+	row.Label = Theme.SingleLine(Theme.CreateText(row, Theme.fonts.small, colors.textMuted))
 	row.Label:SetPoint("LEFT", 0, 0)
 	row.Label:SetWidth(labelWidth or 120)
 	row.Label:SetJustifyH("LEFT")
 	row.Label:SetText(label)
 
-	row.Value = Theme.CreateText(row, Theme.fonts.small, colors.text)
+	row.Value = Theme.SingleLine(Theme.CreateText(row, Theme.fonts.small, colors.text))
 	row.Value:SetPoint("LEFT", row.Label, "RIGHT", 6, 0)
 	row.Value:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row.Value:SetJustifyH("LEFT")
 
+	row:EnableMouse(true)
+	row:SetScript("OnEnter", function(self)
+		Components.ShowTooltip(self, "ANCHOR_CURSOR")
+	end)
+	row:SetScript("OnLeave", Components.HideTooltip)
+
+	-- One line; a value that is cut shows in full in the row's tooltip.
 	function row:SetValue(text)
 		self.Value:SetText(text)
+		Components.SetTooltip(self, label, text ~= nil and tostring(text) or nil)
 	end
 	return row
 end
@@ -262,14 +472,16 @@ function Components.CreateStatusIndicator(parent, kind, text)
 	indicator.Dot:SetSize(8, 8)
 	indicator.Dot:SetPoint("LEFT", 0, 0)
 
-	indicator.Text = Theme.CreateText(indicator, Theme.fonts.small, colors.text)
+	indicator.Text = Theme.SingleLine(Theme.CreateText(indicator, Theme.fonts.small, colors.text))
 	indicator.Text:SetPoint("LEFT", indicator.Dot, "RIGHT", 6, 0)
+	indicator.Text:SetPoint("RIGHT", indicator, "RIGHT", 0, 0)
+	indicator.Text:SetJustifyH("LEFT")
 
 	function indicator:SetStatus(newKind, newText)
 		local color = Theme.status[newKind] or Theme.status.inactive
 		self.Dot:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
 		self.Text:SetText(newText or "")
-		self:SetWidth(14 + (self.Text:GetStringWidth() or 0))
+		self:SetWidth(math.min(14 + (self.Text:GetStringWidth() or 0), self.maxWidth or Theme.maxControlWidth))
 	end
 
 	indicator:SetStatus(kind, text)
@@ -292,13 +504,24 @@ function Components.CreateStateMessage(parent, options)
 	state.Icon:SetSize(10, 10)
 	state.Icon:SetPoint("CENTER", 0, options.compact and 28 or 40)
 
-	state.Title = Theme.CreateText(state, options.compact and Theme.fonts.normal or Theme.fonts.large, colors.text)
+	state.Title = Theme.SingleLine(Theme.CreateText(state, options.compact and Theme.fonts.normal or Theme.fonts.large, colors.text))
 	state.Title:SetPoint("TOP", state.Icon, "BOTTOM", 0, -10)
+	state.Title:SetWidth(Theme.ClampWidth(options.compact and 320 or 460))
 
 	state.Text = Theme.CreateText(state, Theme.fonts.body, colors.textMuted)
 	state.Text:SetPoint("TOP", state.Title, "BOTTOM", 0, -8)
-	state.Text:SetWidth(options.compact and 320 or 460)
+	state.Text:SetWidth(Theme.ClampWidth(options.compact and 320 or 460))
 	state.Text:SetJustifyH("CENTER")
+	Theme.LimitLines(state.Text, options.compact and 4 or 5)
+
+	-- Follow the available width when the state is shown in something narrower.
+	state:SetScript("OnSizeChanged", function(self, width)
+		if type(width) == "number" and width > 0 then
+			local room = math.max(40, math.min(Theme.ClampWidth(options.compact and 320 or 460), width - 24))
+			self.Title:SetWidth(room)
+			self.Text:SetWidth(room)
+		end
+	end)
 
 	-- kind: empty | loading | error | locked
 	function state:SetState(kind, title, text)
@@ -363,6 +586,36 @@ end
 
 -- Tables --------------------------------------------------------------------------------
 
+-- Sets the tooltip of a table row. A row that has its own tooltip keeps it. Otherwise, when any
+-- cell is cut with "...", the tooltip shows the cell texts in full. `columns` gives the widths
+-- (a column without width takes the rest and is checked by IsTruncated only).
+function Components.SetRowTooltip(row, data, columns)
+	if data.tooltip then
+		row.tooltipTitle, row.tooltipLines = data.tooltip, data.tooltipLines
+		return
+	end
+	local cut = false
+	for index, column in ipairs(columns) do
+		local cell = row.cells[index]
+		if cell and Theme.IsCut(cell, column.width and (column.width - 6) or nil) then
+			cut = true
+		end
+	end
+	if not cut then
+		row.tooltipTitle, row.tooltipLines = nil, nil
+		return
+	end
+	local texts = {}
+	for index = 1, #columns do
+		local text = data.cells and data.cells[index]
+		if text ~= nil and text ~= "" then
+			texts[#texts + 1] = tostring(text)
+		end
+	end
+	row.tooltipTitle = table.remove(texts, 1)
+	row.tooltipLines = #texts > 0 and { table.concat(texts, "  |  ") } or nil
+end
+
 -- columns: array of { label = "Name", width = 160, justify = "LEFT" }; the last column
 -- takes the remaining width. options: rowHeight (22), maxRows (12).
 -- There is no scrolling yet: rows beyond maxRows are counted, not drawn.
@@ -377,7 +630,7 @@ function Components.CreateTable(parent, columns, options)
 	local function layoutCells(row, cellStrings)
 		local x = 6
 		for index, column in ipairs(columns) do
-			local cell = Theme.CreateText(row, Theme.fonts.small, colors.text)
+			local cell = Theme.SingleLine(Theme.CreateText(row, Theme.fonts.small, colors.text))
 			cell:SetJustifyH(column.justify or "LEFT")
 			cell:SetPoint("LEFT", row, "LEFT", x, 0)
 			if index == #columns then
@@ -398,7 +651,7 @@ function Components.CreateTable(parent, columns, options)
 	layoutCells(tbl.Header, tbl.Header.cells)
 	for index, column in ipairs(columns) do
 		tbl.Header.cells[index]:SetText(column.label)
-		Theme.SetTextColor(tbl.Header.cells[index], colors.gold)
+		Theme.SetTextColor(tbl.Header.cells[index], colors.accent)
 	end
 	tbl.Divider = Theme.CreateDivider(tbl)
 	tbl.Divider:SetPoint("TOPLEFT", tbl.Header, "BOTTOMLEFT", 0, 0)
@@ -454,8 +707,7 @@ function Components.CreateTable(parent, columns, options)
 			for cellIndex = 1, #columns do
 				row.cells[cellIndex]:SetText(data.cells and data.cells[cellIndex] or "")
 			end
-			row.tooltipTitle = data.tooltip
-			row.tooltipLines = data.tooltipLines
+			Components.SetRowTooltip(row, data, columns)
 			row:Show()
 		end
 		for index = shown + 1, #self.rows do

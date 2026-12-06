@@ -60,6 +60,7 @@ local function createAlert(page, parent)
 	panel.Info:SetJustifyH("LEFT")
 	panel.Info:SetJustifyV("TOP")
 	panel.Info:SetHeight(48)
+	Theme.LimitLines(panel.Info, 3)
 	panel.Info:SetText("Shows a message and plays a sound when an enemy player starts targeting you. Only hostile players are reported; nothing is sent to chat or to other players.")
 
 	panel.Enabled = Forms.CreateToggle(panel, "Alert when an enemy player targets me", {
@@ -157,6 +158,7 @@ local function createAlert(page, parent)
 	panel.Status:SetJustifyH("LEFT")
 	panel.Status:SetJustifyV("TOP")
 	panel.Status:SetHeight(48)
+	Theme.LimitLines(panel.Status, 3)
 	return panel
 end
 
@@ -183,6 +185,7 @@ local function createMinimap(page, parent)
 	panel.Info:SetJustifyH("LEFT")
 	panel.Info:SetJustifyV("TOP")
 	panel.Info:SetHeight(56)
+	Theme.LimitLines(panel.Info, 4)
 	panel.Info:SetText("A round button on the minimap: left-click opens or closes this window, right-click opens Settings, drag it around the minimap. The addon list button next to the minimap lists this addon as well.")
 
 	panel.Show = Forms.CreateToggle(panel, "Show the minimap button", {
@@ -222,6 +225,7 @@ local function createMinimap(page, parent)
 	panel.Status:SetJustifyH("LEFT")
 	panel.Status:SetJustifyV("TOP")
 	panel.Status:SetHeight(30)
+	Theme.LimitLines(panel.Status, 2)
 	return panel
 end
 

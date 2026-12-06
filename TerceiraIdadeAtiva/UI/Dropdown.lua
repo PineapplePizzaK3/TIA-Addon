@@ -28,6 +28,66 @@ local SCROLL_ROOM = 8
 
 local popup
 local current
+-- Result of Dropdown.Fit for the open list (nil when the game gave no geometry).
+local fit
+
+-- Pure geometry of the list: how wide it is, how many rows it shows, whether it opens below or
+-- above the button and whether it lines up with the button's right edge, so that the list stays
+-- inside `area` (the main window). Screen coordinates, y grows upwards.
+--   g.width      wanted width          g.rows        wanted rows (before scrolling)
+--   g.rowHeight, g.padding             g.minWidth    narrowest the list gets
+--   g.button = { left, right, top, bottom }          g.area = { left, right, top, bottom }
+-- The list is never wider than the area; with no room to the right it hangs from the button's
+-- right edge; it opens on the side with more room and shows only the rows that fit there.
+function Dropdown.Fit(g)
+	local margin = 4
+	local area, button = g.area, g.button
+	local width = math.max(g.minWidth or 0, g.width)
+	width = math.min(width, area.right - area.left - 2 * margin)
+	local alignRight = button.left + width > area.right - margin
+	if alignRight then
+		width = math.min(width, button.right - area.left - margin)
+	end
+	local rowsBelow = math.floor((button.bottom - area.bottom - margin - 2 * g.padding) / g.rowHeight)
+	local rowsAbove = math.floor((area.top - button.top - margin - 2 * g.padding) / g.rowHeight)
+	local below = rowsBelow >= g.rows or rowsBelow >= rowsAbove
+	local rows = math.max(1, math.min(g.rows, below and rowsBelow or rowsAbove))
+	return { width = width, rows = rows, below = below, alignRight = alignRight }
+end
+
+local function number(value)
+	return type(value) == "number" and value == value and value or nil
+end
+
+local function frameRect(target)
+	local ok, left, right, top, bottom = pcall(function()
+		return target:GetLeft(), target:GetRight(), target:GetTop(), target:GetBottom()
+	end)
+	if ok and number(left) and number(right) and number(top) and number(bottom) then
+		return { left = left, right = right, top = top, bottom = bottom }
+	end
+	return nil
+end
+
+local function computeFit()
+	fit = nil
+	local mainWindow = ns.MainWindow and ns.MainWindow.GetFrame and ns.MainWindow.GetFrame()
+	local area = mainWindow and frameRect(mainWindow)
+	local button = current and frameRect(current)
+	if not (area and button) then
+		return
+	end
+	local cfg = Theme.dropdown
+	fit = Dropdown.Fit({
+		width = current.menuWidth or math.max(current:GetWidth(), cfg.minWidth),
+		minWidth = cfg.minWidth,
+		rows = math.max(1, math.min(#current.values, cfg.maxRows)),
+		rowHeight = cfg.rowHeight,
+		padding = cfg.padding,
+		button = button,
+		area = area,
+	})
+end
 
 local function paintRow(row)
 	local selected = current and row.index ~= nil and row.index == current.index
@@ -42,12 +102,16 @@ local function paintRow(row)
 	if row.index == nil then
 		Theme.SetTextColor(row.Label, colors.textDisabled)
 	else
-		Theme.SetTextColor(row.Label, selected and colors.gold or colors.text)
+		Theme.SetTextColor(row.Label, selected and colors.accent or colors.text)
 	end
 end
 
 local function visibleRows(total)
-	return math.max(1, math.min(total, Theme.dropdown.maxRows))
+	local rows = math.max(1, math.min(total, Theme.dropdown.maxRows))
+	if fit then
+		rows = math.min(rows, fit.rows)
+	end
+	return rows
 end
 
 local function clampOffset(offset, total)
@@ -71,7 +135,7 @@ local function render()
 	popup.offset = clampOffset(popup.offset, total)
 	local scrolls = total > shown
 
-	local width = current.menuWidth or math.max(current:GetWidth(), cfg.minWidth)
+	local width = fit and fit.width or current.menuWidth or math.max(current:GetWidth(), cfg.minWidth)
 	popup:SetSize(width, shown * cfg.rowHeight + 2 * cfg.padding)
 
 	for index = 1, cfg.maxRows do
@@ -89,6 +153,10 @@ local function render()
 			else
 				row.index = position
 				row.Label:SetText(item.label)
+			end
+			row.tooltipTitle = nil
+			if row.index and Theme.IsCut(row.Label, width - 2 * cfg.padding - (scrolls and SCROLL_ROOM or 0) - 16) then
+				row.tooltipTitle = item.label
 			end
 			paintRow(row)
 			row:Show()
@@ -114,15 +182,20 @@ end
 
 local function place()
 	popup:ClearAllPoints()
-	local below = true
-	local bottom = current:GetBottom()
-	if type(bottom) == "number" and bottom - popup:GetHeight() < 0 then
-		below = false
-	end
-	if below then
-		popup:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, -2)
+	local below, right = true, false
+	if fit then
+		below, right = fit.below, fit.alignRight
 	else
-		popup:SetPoint("BOTTOMLEFT", current, "TOPLEFT", 0, 2)
+		local bottom = current:GetBottom()
+		if type(bottom) == "number" and bottom - popup:GetHeight() < 0 then
+			below = false
+		end
+	end
+	local near, far = right and "RIGHT" or "LEFT", right and "RIGHT" or "LEFT"
+	if below then
+		popup:SetPoint("TOP" .. near, current, "BOTTOM" .. far, 0, -2)
+	else
+		popup:SetPoint("BOTTOM" .. near, current, "TOP" .. far, 0, 2)
 	end
 end
 
@@ -143,6 +216,7 @@ function Dropdown.Close()
 		return
 	end
 	current = nil
+	fit = nil
 	setKeyboard(false)
 	popup.Catcher:Hide()
 	popup:Hide()
@@ -158,12 +232,12 @@ local function createRow()
 	row.Background:SetAllPoints(row)
 
 	row.Marker = row:CreateTexture(nil, "ARTWORK")
-	row.Marker:SetColorTexture(colors.gold[1], colors.gold[2], colors.gold[3], 1)
+	row.Marker:SetColorTexture(colors.accent[1], colors.accent[2], colors.accent[3], 1)
 	row.Marker:SetWidth(3)
 	row.Marker:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
 	row.Marker:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
 
-	row.Label = Theme.CreateText(row, Theme.fonts.small, colors.text)
+	row.Label = Theme.SingleLine(Theme.CreateText(row, Theme.fonts.small, colors.text))
 	row.Label:SetJustifyH("LEFT")
 	row.Label:SetPoint("LEFT", row, "LEFT", 10, 0)
 	row.Label:SetPoint("RIGHT", row, "RIGHT", -6, 0)
@@ -171,10 +245,12 @@ local function createRow()
 	row:SetScript("OnEnter", function(self)
 		self.hovered = true
 		paintRow(self)
+		Components.ShowTooltip(self, "ANCHOR_RIGHT")
 	end)
 	row:SetScript("OnLeave", function(self)
 		self.hovered = false
 		paintRow(self)
+		Components.HideTooltip()
 	end)
 	row:SetScript("OnClick", function(self)
 		if self.index == nil or not current then
@@ -201,7 +277,7 @@ local function createPopup()
 	popup = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
 	popup:SetFrameStrata(cfg.strata)
 	popup:SetFrameLevel(FRAME_LEVEL + 1)
-	Theme.ApplyBackdrop(popup, "panel", colors.dropdownList, colors.gold)
+	Theme.ApplyBackdrop(popup, "panel", colors.dropdownList, colors.accent)
 	popup:EnableMouse(true)
 	popup:EnableMouseWheel(true)
 	popup:Hide()
@@ -210,7 +286,7 @@ local function createPopup()
 	popup.rows = {}
 
 	popup.Thumb = popup:CreateTexture(nil, "OVERLAY")
-	popup.Thumb:SetColorTexture(colors.goldDim[1], colors.goldDim[2], colors.goldDim[3], 1)
+	popup.Thumb:SetColorTexture(colors.accentDim[1], colors.accentDim[2], colors.accentDim[3], 1)
 	popup.Thumb:SetWidth(SCROLL_THUMB_WIDTH)
 	popup.Thumb:Hide()
 
@@ -250,6 +326,7 @@ function Dropdown.Open(dropdown)
 	end
 	Dropdown.Close()
 	current = dropdown
+	computeFit()
 	local total = #dropdown.values
 	popup.offset = clampOffset(dropdown.index - math.ceil(Theme.dropdown.maxRows / 2), total)
 	render()
@@ -295,11 +372,12 @@ function Forms.CreateDropdown(parent, options)
 	dropdown.Label:SetJustifyH("LEFT")
 	dropdown.Label:SetPoint("LEFT", dropdown, "LEFT", 8, 0)
 	dropdown.Label:SetPoint("RIGHT", dropdown, "RIGHT", -22, 0)
+	dropdown.labelRoom = dropdown.nominalWidth - 30
 
 	dropdown.Arrow = {}
 	for index, width in ipairs(ARROW_WIDTHS) do
 		local stripe = dropdown:CreateTexture(nil, "OVERLAY")
-		stripe:SetColorTexture(colors.gold[1], colors.gold[2], colors.gold[3], 1)
+		stripe:SetColorTexture(colors.accent[1], colors.accent[2], colors.accent[3], 1)
 		stripe:SetSize(width, 1)
 		dropdown.Arrow[index] = stripe
 	end
@@ -307,7 +385,16 @@ function Forms.CreateDropdown(parent, options)
 
 	local function paint()
 		local item = dropdown.values[dropdown.index]
-		dropdown:SetLabel((options.prefix or "") .. (item and item.label or "-"))
+		local text = (options.prefix or "") .. (item and item.label or "-")
+		local cut = Components.SetButtonLabel(dropdown, text)
+		if dropdown.ownTooltip then
+			local hint = options.tooltipLines or "Click to choose."
+			hint = type(hint) == "string" and { hint } or hint
+			dropdown.tooltipLines = { unpack(hint) }
+			if cut then
+				dropdown.tooltipLines[#dropdown.tooltipLines + 1] = text
+			end
+		end
 	end
 
 	function dropdown:Open()
@@ -355,6 +442,7 @@ function Forms.CreateDropdown(parent, options)
 		end
 		paint()
 		if current == self then
+			computeFit()
 			popup.offset = clampOffset(popup.offset, #self.values)
 			render()
 			place()

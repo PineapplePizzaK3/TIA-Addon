@@ -33,8 +33,6 @@ ns.Config = {
 	-- position are tokens in UI/Layout.lua.
 	MINIMAP = {
 		BUTTON_NAME = "TerceiraIdadeAtivaMinimapButton",
-		-- Round mask used by Blizzard's own UI (Texture:SetMask in Blizzard_FrameXML AlertFrameSystems.lua).
-		CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask",
 		-- Tab opened by right-clicking the button or the compartment entry.
 		RIGHT_CLICK_TAB = "settings",
 	},
@@ -46,7 +44,7 @@ ns.Config = {
 			key = "overview",
 			label = "Overview",
 			phase = 2,
-			description = "Guild summary, latest announcements, upcoming events and quick links.",
+			description = "Guild summary, latest announcements and upcoming events.",
 		},
 		{
 			key = "members",
@@ -86,13 +84,20 @@ ns.Config = {
 			officerOnly = true,
 			description = "Control centre for officers.",
 		},
-		{
-			key = "settings",
-			label = "Settings",
-			phase = 8,
-			description = "Personal settings for this computer: the enemy target alert and the minimap button.",
-		},
 	},
+
+	-- Settings is not a tab: it is a page opened by the gear button in the window header (and by
+	-- /tia settings, the minimap right-click and the addon compartment). Its blocks are the
+	-- `pages.settings` tokens in UI/Layout.lua.
+	SETTINGS_PAGE = {
+		key = "settings",
+		label = "Settings",
+		description = "Personal settings for this computer: the enemy target alert and the minimap button.",
+	},
+
+	-- Header Settings button icon candidates after the Layout.lua header.settingsIcon file
+	-- texture: an atlas used by Blizzard_LFGVanilla_ParentFrame.xml on the Forever branch.
+	SETTINGS_ICON_ATLAS = "OptionsIcon-Brown",
 
 	PROFESSIONS = {
 		"Alchemy",

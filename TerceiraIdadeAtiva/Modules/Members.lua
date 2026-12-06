@@ -3,7 +3,7 @@ local _, ns = ...
 -- Members tab. Three data sources are kept visibly apart:
 --   "From the game"   guild roster (level, class, rank, zone, online)
 --   "Member-entered"  alts / roles / notes typed in by the member or an officer, synced
---   professions       member-entered, listed here and edited in the Professions tab
+--   professions       detected or member-entered (labelled), edited in the Professions tab
 local Theme = ns.Theme
 local Components = ns.Components
 local Forms = ns.Forms
@@ -62,7 +62,7 @@ local function createEditor(page, parent)
 	local editor = CreateFrame("Frame", nil, parent)
 	editor:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	editor:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
-	editor.Heading = Theme.CreateText(editor, Theme.fonts.normal, colors.text)
+	editor.Heading = Theme.SingleLine(Theme.CreateText(editor, Theme.fonts.normal, colors.text))
 	editor.Heading:SetPoint("TOPLEFT", 0, 0)
 	editor.Heading:SetPoint("RIGHT", editor, "RIGHT", 0, 0)
 	editor.Heading:SetJustifyH("LEFT")
@@ -137,7 +137,7 @@ local function createDetail(page, parent)
 	detail:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	detail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	detail.Name = Theme.CreateText(detail, Theme.fonts.large, colors.text)
+	detail.Name = Theme.SingleLine(Theme.CreateText(detail, Theme.fonts.large, colors.text))
 	detail.Name:SetPoint("TOPLEFT", 0, 0)
 	detail.Name:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Name:SetJustifyH("LEFT")
@@ -162,8 +162,9 @@ local function createDetail(page, parent)
 	detail.Extra:SetJustifyH("LEFT")
 	detail.Extra:SetJustifyV("TOP")
 	detail.Extra:SetHeight(86)
+	Theme.LimitLines(detail.Extra, 6)
 
-	detail.ProfHeading = Forms.CreateLabel(detail, "PROFESSIONS (member-entered)")
+	detail.ProfHeading = Forms.CreateLabel(detail, "PROFESSIONS (detected or member-entered)")
 	detail.ProfHeading:SetPoint("TOPLEFT", detail.Extra, "BOTTOMLEFT", 0, -6)
 	detail.Professions = Theme.CreateText(detail, Theme.fonts.small, colors.text)
 	detail.Professions:SetPoint("TOPLEFT", detail.ProfHeading, "BOTTOMLEFT", 0, -4)
@@ -171,6 +172,7 @@ local function createDetail(page, parent)
 	detail.Professions:SetJustifyH("LEFT")
 	detail.Professions:SetJustifyV("TOP")
 	detail.Professions:SetHeight(44)
+	Theme.LimitLines(detail.Professions, 3)
 
 	detail.Edit = Components.CreateButton(detail, "Edit extras", { width = 100 })
 	detail.Edit:SetPoint("BOTTOMLEFT", 0, 0)
@@ -297,10 +299,12 @@ end
 local function professionsText(character)
 	local parts = {}
 	for _, record in ipairs(ns.Professions.ForCharacter(character)) do
-		parts[#parts + 1] = ("%s %d%s"):format(record.profession, record.skill, record.verified and " (verified)" or "")
+		local level = record.maxSkill and ("%d/%d"):format(record.skill, record.maxSkill) or tostring(record.skill)
+		local source = ns.Professions.SourceOf(record) == "detected" and "detected" or "manual"
+		parts[#parts + 1] = ("%s %s (%s%s)"):format(record.profession, level, record.verified and "verified, " or "", source)
 	end
 	if #parts == 0 then
-		return Theme.Muted("None entered. Members add theirs in the Professions tab.")
+		return Theme.Muted("None known. Members' own are detected; others add theirs in the Professions tab.")
 	end
 	return table.concat(parts, ", ")
 end

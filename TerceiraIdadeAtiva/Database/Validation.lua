@@ -189,6 +189,9 @@ function Validation.Profession(raw, now)
 		c.character = text(r.character, Validation.LIMITS.name)
 		c.profession = r.profession
 		c.skill = integer(r.skill, 0, Validation.LIMITS.maxSkill)
+		-- Optional: older records (and older clients) have neither field.
+		c.maxSkill = integer(r.maxSkill, 1, Validation.LIMITS.maxSkill)
+		c.source = r.source == "detected" and "detected" or "manual"
 		c.spec = text(r.spec or "", Validation.LIMITS.short)
 		c.services = text(r.services or "", Validation.LIMITS.notes, true)
 		c.verified = r.verified == true

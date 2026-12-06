@@ -3,6 +3,7 @@ local _, ns = ...
 local HELP = {
 	"/tia - open or close the Guild Hub window",
 	"/tia show | hide - open or close the window",
+	"/tia settings - open the Settings page (the gear button in the window header)",
 	"/tia debug [on|off] - toggle debug messages",
 	"/tia diag - print client and API diagnostics",
 	"/tia ping - test guild addon messages (sends one message)",
@@ -23,6 +24,10 @@ commands.show = function()
 end
 commands.hide = function()
 	ns.MainWindow.Hide()
+end
+
+commands.settings = function()
+	ns.MainWindow.OpenTab(ns.Config.SETTINGS_PAGE.key)
 end
 
 commands.debug = function(arg)

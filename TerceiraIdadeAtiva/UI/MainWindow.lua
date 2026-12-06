@@ -2,6 +2,7 @@ local _, ns = ...
 
 local Config = ns.Config
 local Theme = ns.Theme
+local Components = ns.Components
 
 local MainWindow = {}
 ns.MainWindow = MainWindow
@@ -39,6 +40,37 @@ local function createFooter(parent)
 	return footer
 end
 
+-- Close button in the corner and, left of it, the Settings gear. Both are flat square buttons of
+-- the same size (spacing.headerButtonSize); their positions come from Layout.HeaderButtons, which
+-- also tells the header how much room to leave.
+local function createWindowButtons(parent)
+	local geometry = ns.Layout.HeaderButtons()
+
+	local close = Components.CreateIconButton(parent, {
+		size = geometry.size,
+		label = "X",
+		tooltip = "Close",
+		onClick = function()
+			MainWindow.Hide()
+		end,
+	})
+	close:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -geometry.close.right, -geometry.top)
+	parent.Close = close
+
+	local gear = Components.CreateIconButton(parent, {
+		size = geometry.size,
+		tooltip = "Configura\195\167\195\181es",
+		tooltipLines = Config.SETTINGS_PAGE.description,
+		onClick = function()
+			ns.Navigation.ToggleSettings()
+		end,
+	})
+	gear:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -geometry.settings.right, -geometry.top)
+	Components.ApplyIcon(gear, ns.Layout.settings.header.settingsIcon, Config.SETTINGS_ICON_ATLAS)
+	parent.SettingsButton = gear
+	ns.Navigation.SetSettingsButton(gear)
+end
+
 local function create()
 	frame = CreateFrame("Frame", Config.MAIN_WINDOW_NAME, UIParent, "BackdropTemplate")
 	local window = ns.Layout.settings.window
@@ -64,11 +96,7 @@ local function create()
 		ns.Storage.SetWindowPosition(p, rp, px, py)
 	end)
 
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -6, -6)
-	close:SetScript("OnClick", function()
-		MainWindow.Hide()
-	end)
+	createWindowButtons(frame)
 
 	frame.Header = ns.Header.Create(frame)
 	frame.TabBar = ns.Navigation.CreateTabBar(frame, frame.Header.Divider)
@@ -91,6 +119,11 @@ local function create()
 	end
 
 	ns.Navigation.Show(ns.Layout.Tabs()[1].key)
+end
+
+-- The window frame (nil before it was first opened); the dropdown list uses it as its bounds.
+function MainWindow.GetFrame()
+	return frame
 end
 
 function MainWindow.Show()

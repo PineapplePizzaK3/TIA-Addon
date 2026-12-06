@@ -61,6 +61,34 @@ local function channelSummary()
 	return #parts > 0 and table.concat(parts, ", ") or "none joined"
 end
 
+local function settingsIconSummary()
+	local frame = ns.MainWindow and ns.MainWindow.GetFrame and ns.MainWindow.GetFrame()
+	local gear = frame and frame.SettingsButton
+	if not gear then
+		return "window not built yet (open it, then run again)"
+	end
+	return ("%s (%s)"):format(ns.SafeText(gear.iconSource, "none"), ns.SafeText(ns.Layout.settings.header.settingsIcon))
+end
+
+local function professionApiSummary()
+	local function present(ok)
+		return ok and "present" or "missing"
+	end
+	return ("GetProfessions %s, GetProfessionInfo %s, C_SkillInfo %s"):format(
+		present(type(GetProfessions) == "function"),
+		present(type(GetProfessionInfo) == "function"),
+		present(type(C_SkillInfo) == "table" and type(C_SkillInfo.GetSkillLineInfo) == "function")
+	)
+end
+
+local function professionDetectionSummary()
+	local state, reason, source = ns.Professions.DetectionState()
+	if state == "ok" then
+		return "ok via " .. ns.SafeText(source)
+	end
+	return state .. (reason and (": " .. ns.SafeText(reason)) or "")
+end
+
 function Diagnostics.Run()
 	local version, build, _, interface = GetBuildInfo()
 	local chatRestriction = "missing"
@@ -88,6 +116,9 @@ function Diagnostics.Run()
 		{ "Chat restriction active", chatRestriction },
 		{ "Target alert", ns.TargetAlert.StatusLine() },
 		{ "Minimap button", ns.MinimapIcon.StatusLine() },
+		{ "Settings button icon", settingsIconSummary() },
+		{ "Profession APIs", professionApiSummary() },
+		{ "Profession detection", professionDetectionSummary() },
 		{ "Minimap frame", ("%s, GetCursorPosition %s"):format(type(Minimap) == "table" and "present" or "missing", type(GetCursorPosition) == "function" and "present" or "missing") },
 		{ "C_PvP.GetZonePVPInfo", probe("C_PvP.GetZonePVPInfo") },
 		{ "UnitIsPVPSanctuary", probe("UnitIsPVPSanctuary", "player") },

@@ -92,7 +92,7 @@ local function createEditor(page, parent)
 	local editor = CreateFrame("Frame", nil, parent)
 	editor:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	editor:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
-	editor.Heading = Theme.CreateText(editor, Theme.fonts.normal, colors.text)
+	editor.Heading = Theme.SingleLine(Theme.CreateText(editor, Theme.fonts.normal, colors.text))
 	editor.Heading:SetPoint("TOPLEFT", 0, 0)
 
 	local lim = ns.Validation.LIMITS
@@ -168,6 +168,9 @@ local function line(detail, anchor, font, color, gap, height)
 	text:SetJustifyV("TOP")
 	if height then
 		text:SetHeight(height)
+		Theme.LimitLines(text, math.max(1, math.floor(height / 13)))
+	else
+		Theme.SingleLine(text)
 	end
 	return text
 end
@@ -177,11 +180,11 @@ local function createDetail(page, parent)
 	detail:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	detail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	detail.Title = Theme.CreateText(detail, Theme.fonts.large, colors.text)
+	detail.Title = Theme.SingleLine(Theme.CreateText(detail, Theme.fonts.large, colors.text))
 	detail.Title:SetPoint("TOPLEFT", 0, 0)
 	detail.Title:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Title:SetJustifyH("LEFT")
-	detail.When = line(detail, detail.Title, nil, colors.gold, -6)
+	detail.When = line(detail, detail.Title, nil, colors.accent, -6)
 	detail.Info = line(detail, detail.When, nil, colors.textMuted)
 	detail.Roles = line(detail, detail.Info, nil, colors.text)
 	detail.Description = line(detail, detail.Roles, nil, colors.text, -6, 40)

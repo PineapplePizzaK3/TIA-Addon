@@ -1,8 +1,10 @@
 local _, ns = ...
 
--- Professions tab. Entries are TYPED IN by members: the game does not give this addon a
--- verified way to read another character's recipes. Officers can mark an entry verified
--- after checking it in game; editing an entry clears the flag.
+-- Professions tab. The logged-in character's professions are read from the game client
+-- (Professions.Detect) and labelled "Detectado automaticamente"; anything else is typed in by
+-- the member and labelled "Manual", because the game gives this addon no way to read another
+-- character's skills. Officers can mark an entry verified after checking it in game; editing an
+-- entry clears the flag.
 local Theme = ns.Theme
 local Components = ns.Components
 local Forms = ns.Forms
@@ -17,15 +19,60 @@ local function selectedRecord(page)
 	return key and ns.Professions.Get(key) or nil
 end
 
+local DETECTED_LABEL = "Detectado automaticamente"
+local MANUAL_LABEL = "Manual"
+
+-- Text and colour that say where the selected profession's numbers come from.
+local function sourceText(profession)
+	local detected = ns.Professions.Detected(profession)
+	local record = ns.Professions.Get(ns.Collections.ProfessionId(ns.Roster.PlayerName(), profession))
+	if detected then
+		return DETECTED_LABEL, true
+	end
+	if record then
+		return MANUAL_LABEL, false
+	end
+	local state = ns.Professions.DetectionState()
+	if state == "unavailable" then
+		return MANUAL_LABEL .. " (detec\195\167\195\163o indispon\195\173vel)", false
+	elseif state == "ok" then
+		return MANUAL_LABEL .. " (n\195\163o detectada)", false
+	end
+	return MANUAL_LABEL, false
+end
+
+local function mineSignature(profession)
+	local detected = ns.Professions.Detected(profession)
+	local record = ns.Professions.Get(ns.Collections.ProfessionId(ns.Roster.PlayerName(), profession))
+	return table.concat({
+		detected and ("d" .. detected.skill .. "/" .. tostring(detected.maxSkill)) or "-",
+		record and (record.skill .. "/" .. tostring(record.maxSkill) .. ns.Professions.SourceOf(record)) or "-",
+	}, "|")
+end
+
 local function loadMine(page)
 	local mine = page.Mine
 	local profession = mine.Profession:GetValue()
+	local detected = ns.Professions.Detected(profession)
 	local record = ns.Professions.Get(ns.Collections.ProfessionId(ns.Roster.PlayerName(), profession))
-	mine.Skill:SetValue(record and tostring(record.skill) or "")
+	local skill = detected and detected.skill or (record and record.skill)
+	local maxSkill = detected and detected.maxSkill or (record and record.maxSkill)
+	mine.Skill:SetValue(skill and tostring(skill) or "")
+	mine.Max:SetText(maxSkill and ("/ " .. maxSkill) or "")
 	mine.Spec:SetValue(record and record.spec or "")
 	mine.Services:SetValue(record and record.services or "")
+	-- A detected level is the game's number: it cannot be typed over, only spec and services can.
+	mine.Skill:SetEnabled(detected == nil)
+	local label, isDetected = sourceText(profession)
+	mine.Source:SetText(isDetected and Theme.Accent(label) or Theme.Muted(label))
 	mine.Remove:SetDisabledState(record == nil, "You have no entry for this profession.")
-	mine.Feedback:Set("muted", record and (record.verified and "Verified by " .. record.verifiedBy .. ". Editing clears this." or "Entered by you.") or "")
+	mine.Detect:SetDisabledState(false)
+	mine.loadedSignature = mineSignature(profession)
+	if record then
+		mine.Feedback:Set("muted", record.verified and ("Verified by " .. record.verifiedBy .. ". Editing clears this.") or (ns.Professions.SourceOf(record) == "detected" and "Read from the game for this character." or "Entered by you."))
+	else
+		mine.Feedback:Set("muted", "")
+	end
 end
 
 local function createMine(page, parent, anchor)
@@ -33,7 +80,7 @@ local function createMine(page, parent, anchor)
 	mine:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
 	mine:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 10)
 
-	mine.Heading = Forms.CreateLabel(mine, "MY ENTRY (current character)")
+	mine.Heading = Forms.CreateLabel(mine, "MY PROFESSIONS (current character)")
 	mine.Heading:SetPoint("TOPLEFT", 0, 0)
 
 	local values = {}
@@ -50,31 +97,44 @@ local function createMine(page, parent, anchor)
 	})
 	mine.Profession:SetPoint("TOPLEFT", mine.Heading, "BOTTOMLEFT", 0, -4)
 
-	local skillLabel = Forms.CreateLabel(mine, "Skill")
-	skillLabel:SetPoint("LEFT", mine.Profession, "RIGHT", 10, 0)
+	mine.Source = Theme.SingleLine(Theme.CreateText(mine, Theme.fonts.small, colors.text))
+	mine.Source:SetPoint("LEFT", mine.Profession, "RIGHT", 10, 0)
+	mine.Source:SetPoint("RIGHT", mine, "RIGHT", 0, 0)
+	mine.Source:SetJustifyH("LEFT")
+
 	mine.Skill = Forms.CreateEditBox(mine, { width = 46, maxLetters = 3, numeric = true })
-	mine.Skill:SetPoint("LEFT", skillLabel, "RIGHT", 6, 0)
-	local specLabel = Forms.CreateLabel(mine, "Specialisation")
-	specLabel:SetPoint("LEFT", mine.Skill, "RIGHT", 10, 0)
-	mine.Spec = Forms.CreateEditBox(mine, { width = 110, maxLetters = ns.Validation.LIMITS.short })
-	mine.Spec:SetPoint("LEFT", specLabel, "RIGHT", 6, 0)
+	mine.Skill:SetPoint("TOPLEFT", mine.Profession, "BOTTOMLEFT", 34, -8)
+	local skillLabel = Forms.CreateLabel(mine, "Skill")
+	skillLabel:SetPoint("RIGHT", mine.Skill, "LEFT", -6, 0)
+	mine.Max = Theme.SingleLine(Theme.CreateText(mine, Theme.fonts.small, colors.textMuted))
+	mine.Max:SetPoint("LEFT", mine.Skill, "RIGHT", 8, 0)
+	mine.Max:SetWidth(44)
+	mine.Max:SetJustifyH("LEFT")
+	mine.Spec = Forms.CreateEditBox(mine, { width = 130, maxLetters = ns.Validation.LIMITS.short })
+	mine.Spec:SetPoint("LEFT", mine.Max, "RIGHT", 40, 0)
+	local specLabel = Forms.CreateLabel(mine, "Spec.")
+	specLabel:SetPoint("RIGHT", mine.Spec, "LEFT", -6, 0)
 
 	local servicesLabel = Forms.CreateLabel(mine, "Services offered (e.g. \"Can craft X, tip appreciated\")")
-	servicesLabel:SetPoint("TOPLEFT", mine.Profession, "BOTTOMLEFT", 0, -8)
-	mine.Services = Forms.CreateEditBox(mine, { width = 370, maxLetters = ns.Validation.LIMITS.notes })
+	servicesLabel:SetPoint("TOPLEFT", mine.Skill, "BOTTOMLEFT", -34, -8)
+	mine.Services = Forms.CreateEditBox(mine, { width = 340, maxLetters = ns.Validation.LIMITS.notes })
 	mine.Services:SetPoint("TOPLEFT", servicesLabel, "BOTTOMLEFT", 0, -2)
 
 	mine.Save = Components.CreateButton(mine, "Save", {
-		width = 80,
+		width = 70,
 		onClick = function()
-			local skill = tonumber(mine.Skill:GetValue())
+			local profession = mine.Profession:GetValue()
+			local detected = ns.Professions.Detected(profession)
+			local skill = detected and detected.skill or tonumber(mine.Skill:GetValue())
 			if not skill then
 				mine.Feedback:Set("error", "Enter your skill level as a number.")
 				return
 			end
 			local record, reason = ns.Professions.Save({
-				profession = mine.Profession:GetValue(),
+				profession = profession,
 				skill = skill,
+				maxSkill = detected and detected.maxSkill or nil,
+				source = detected and "detected" or "manual",
 				spec = mine.Spec:GetValue(),
 				services = mine.Services:GetValue(),
 			})
@@ -84,12 +144,13 @@ local function createMine(page, parent, anchor)
 			end
 			page.List:SetSelectedKey(record.id)
 			Tab.Refresh(page)
+			loadMine(page)
 			mine.Feedback:Set("ok", "Saved and shared with online members.")
 		end,
 	})
 	mine.Save:SetPoint("TOPLEFT", mine.Services, "BOTTOMLEFT", 0, -8)
 	mine.Remove = Forms.CreateConfirmButton(mine, "Remove mine", {
-		width = 110,
+		width = 100,
 		confirmLabel = "Sure?",
 		onConfirm = function()
 			local id = ns.Collections.ProfessionId(ns.Roster.PlayerName(), mine.Profession:GetValue())
@@ -102,6 +163,24 @@ local function createMine(page, parent, anchor)
 		end,
 	})
 	mine.Remove:SetPoint("LEFT", mine.Save, "RIGHT", 6, 0)
+	mine.Detect = Components.CreateButton(mine, "Detect now", {
+		width = 100,
+		tooltip = "Read my professions from the game",
+		tooltipLines = { "Reads your skills from the game client and saves them.", "Runs by itself at login and when a skill changes." },
+		onClick = function()
+			local result, written = ns.Professions.Detect()
+			Tab.Refresh(page)
+			loadMine(page)
+			if not result.ok then
+				mine.Feedback:Set("error", "Detection is unavailable: " .. tostring(result.reason) .. " Enter your professions by hand.")
+			elseif #result.entries == 0 then
+				mine.Feedback:Set("muted", "The game reported no primary professions for this character.")
+			else
+				mine.Feedback:Set("ok", ("Detected %d profession(s), %d updated."):format(#result.entries, written))
+			end
+		end,
+	})
+	mine.Detect:SetPoint("LEFT", mine.Remove, "RIGHT", 6, 0)
 	mine.Feedback = Forms.CreateFeedback(mine)
 	mine.Feedback:SetPoint("TOPLEFT", mine.Save, "BOTTOMLEFT", 0, -6)
 	mine.Feedback:SetPoint("RIGHT", mine, "RIGHT", 0, 0)
@@ -112,9 +191,9 @@ local function createDetail(page, parent)
 	local detail = CreateFrame("Frame", nil, parent)
 	detail:SetPoint("TOPLEFT", parent.Divider, "BOTTOMLEFT", 0, -8)
 	detail:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
-	detail:SetHeight(130)
+	detail:SetHeight(128)
 
-	detail.Title = Theme.CreateText(detail, Theme.fonts.large, colors.text)
+	detail.Title = Theme.SingleLine(Theme.CreateText(detail, Theme.fonts.large, colors.text))
 	detail.Title:SetPoint("TOPLEFT", 0, 0)
 	detail.Title:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Title:SetJustifyH("LEFT")
@@ -124,7 +203,8 @@ local function createDetail(page, parent)
 	detail.Info:SetPoint("RIGHT", detail, "RIGHT", 0, 0)
 	detail.Info:SetJustifyH("LEFT")
 	detail.Info:SetJustifyV("TOP")
-	detail.Info:SetHeight(58)
+	detail.Info:SetHeight(66)
+	Theme.LimitLines(detail.Info, 5)
 
 	detail.Verify = Components.CreateButton(detail, "Verify", { width = 90 })
 	detail.Verify:SetPoint("BOTTOMLEFT", 0, 0)
@@ -160,7 +240,7 @@ local function createDetail(page, parent)
 end
 
 function Tab.Create(page)
-	Components.CreateModuleHeading(page, "Professions", "Who can craft what. Typed in by members; officers can verify entries.")
+	Components.CreateModuleHeading(page, "Professions", "Who can craft what. Your own are detected from the game; the rest is typed in. Officers can verify.")
 	page.filter = {}
 	page.Filters = CreateFrame("Frame", nil, page)
 	page.Filters:SetHeight(24)
@@ -205,7 +285,7 @@ function Tab.Create(page)
 	page.List = Forms.CreateList(page, {
 		{ label = "Character", width = 130 },
 		{ label = "Profession", width = 100 },
-		{ label = "Skill", width = 46 },
+		{ label = "Skill", width = 62 },
 		{ label = "Status" },
 	}, {
 		visibleRows = 13,
@@ -237,8 +317,8 @@ function Tab.Refresh(page)
 			cells = {
 				record.character,
 				record.profession,
-				tostring(record.skill),
-				record.verified and "|cff55cc66Verified|r" or Theme.Muted("Member-entered"),
+				record.maxSkill and ("%d/%d"):format(record.skill, record.maxSkill) or tostring(record.skill),
+				record.verified and "|cff55cc66Verified|r" or Theme.Muted(ns.Professions.SourceOf(record) == "detected" and "Detectado" or "Manual"),
 			},
 		}
 	end
@@ -256,11 +336,13 @@ function Tab.Refresh(page)
 	end
 	Components.SetVisible(detail.Empty, record == nil)
 	if record then
-		detail.Title:SetText(("%s  -  %s %d"):format(record.character, record.profession, record.skill))
+		detail.Title:SetText(("%s  -  %s %s"):format(record.character, record.profession, record.maxSkill and ("%d/%d"):format(record.skill, record.maxSkill) or tostring(record.skill)))
+		local detected = ns.Professions.SourceOf(record) == "detected"
 		local lines = {
+			"Source: " .. (detected and DETECTED_LABEL or MANUAL_LABEL),
 			"Specialisation: " .. (record.spec ~= "" and record.spec or "-"),
 			"Services: " .. (record.services ~= "" and record.services or "-"),
-			record.verified and ("|cff55cc66Verified by " .. record.verifiedBy .. "|r") or Theme.Muted("Entered by the member; not verified."),
+			record.verified and ("|cff55cc66Verified by " .. record.verifiedBy .. "|r") or Theme.Muted(detected and "Read by the member's game client; not verified by an officer." or "Entered by the member; not verified."),
 			Theme.Muted(("Last updated by %s, %s"):format(record.updatedBy, Util.FormatDate(record.updatedAt))),
 		}
 		detail.Info:SetText(table.concat(lines, "\n"))
@@ -272,6 +354,11 @@ function Tab.Refresh(page)
 	detail.Verify:SetDisabledState(not isOfficer or not record, isOfficer and "Select an entry first." or reason)
 	local ownRecord = record and ns.Util.SameCharacter(record.character, ns.Roster.PlayerName())
 	detail.Delete:SetDisabledState(not record or not (isOfficer or ownRecord), record and reason or "Select an entry first.")
+
+	local profession = page.Mine.Profession:GetValue()
+	if page.Mine.loadedSignature ~= mineSignature(profession) then
+		loadMine(page)
+	end
 end
 
 ns.Navigation.RegisterModule("professions", Tab)
