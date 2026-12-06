@@ -63,7 +63,7 @@ local function createSync(page, parent)
 		ns.db.settings.syncEnabled = not ns.Sync.IsEnabled()
 		panel.Feedback:Set("ok", ns.Sync.IsEnabled() and "Sync is on." or "Sync is off: nothing is sent or accepted.")
 		if ns.Sync.IsEnabled() then
-			ns.Sync.SendHello()
+			ns.Sync.SendHello(true)
 		end
 		Tab.Refresh(page)
 	end

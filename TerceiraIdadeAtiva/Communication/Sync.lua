@@ -29,6 +29,7 @@ local MAX_RETRIES = 6
 local MAX_DEFERRED = 60
 local HELLO_INTERVAL = 15 * 60
 local MANUAL_COOLDOWN = 30
+local HELLO_MIN_GAP = 60
 local SUPPRESS_SECONDS = 45
 local QUIET_SECONDS = 2
 local MAX_DEFERRALS = 12
@@ -296,7 +297,7 @@ function Sync.Publish(name, record)
 	end
 	local key = name .. ":" .. record.id
 	seenVersions[key] = { ts = record.updatedAt, at = clock() }
-	enqueue({ t = "DATA", c = name, r = record }, "DATA:" .. key)
+	enqueue({ t = "DATA", c = name, r = Collections.ForWire(record) }, "DATA:" .. key)
 end
 
 local function digests()
@@ -307,11 +308,17 @@ local function digests()
 	return out
 end
 
-function Sync.SendHello()
+-- Pass `false` for automatic nudges (enter-world / new peer) that respect HELLO_MIN_GAP.
+-- Any other call (nil/true), including `/tia sync` and tests, always announces.
+function Sync.SendHello(force)
 	if not (IsInGuild and IsInGuild()) then
 		return false, "not in a guild"
 	end
-	lastHelloAt = clock()
+	local now = clock()
+	if force == false and lastHelloAt and now - lastHelloAt < HELLO_MIN_GAP then
+		return false, "hello recently sent"
+	end
+	lastHelloAt = now
 	return enqueue({ t = "HELLO", v = Protocol.VERSION, d = digests() }, "HELLO")
 end
 
@@ -331,7 +338,7 @@ local function sendRecordIfNeeded(name, id, askedAt)
 		return
 	end
 	seenVersions[key] = { ts = record.updatedAt, at = clock() }
-	enqueue({ t = "DATA", c = name, r = record }, "DATA:" .. key, record.updatedAt)
+	enqueue({ t = "DATA", c = name, r = Collections.ForWire(record) }, "DATA:" .. key, record.updatedAt)
 end
 
 -- Listen before talking: while another member is already answering for this collection,
@@ -400,10 +407,20 @@ local handlers = {}
 local scheduleRetry
 
 function handlers.HELLO(sender, message)
+	local wasKnown = peers[Util.NormalizeName(sender) or ""] ~= nil
 	touchPeer(sender, message.v)
 	if message.v ~= Protocol.VERSION then
 		reject(sender, "incompatible sync version " .. tostring(message.v))
 		return
+	end
+	-- A newly seen peer with the addon: announce our digests too (rate-limited) so they
+	-- can pull anything we hold that their HELLO did not already request via INV.
+	if not wasKnown then
+		after(1 + math.random() * 4, function()
+			if Sync.IsEnabled() and IsInGuild and IsInGuild() then
+				Sync.SendHello(false)
+			end
+		end)
 	end
 	local mine = digests()
 	for _, name in ipairs(Collections.Names()) do
@@ -675,7 +692,7 @@ function Sync.SyncNow()
 	end
 	lastManualAt = now
 	Roster.Request()
-	local ok, reason = Sync.SendHello()
+	local ok, reason = Sync.SendHello(true)
 	if not ok then
 		return false, ns.SafeText(reason)
 	end
@@ -685,9 +702,19 @@ end
 local function scheduleHello()
 	after(HELLO_INTERVAL, function()
 		if Sync.IsEnabled() and IsInGuild and IsInGuild() then
-			Sync.SendHello()
+			Sync.SendHello(true)
 		end
 		scheduleHello()
+	end)
+end
+
+-- Login and zoning back into the world: refresh the roster and compare digests with peers.
+local function scheduleWorldHello(delay)
+	after(delay, function()
+		Roster.Request()
+		if Sync.IsEnabled() and IsInGuild and IsInGuild() then
+			Sync.SendHello(false)
+		end
 	end)
 end
 
@@ -697,14 +724,17 @@ function Sync.Start()
 	end
 	started = true
 	Roster.Subscribe(flushDeferred)
-	after(8 + math.random() * 6, function()
-		Roster.Request()
-		if Sync.IsEnabled() and IsInGuild and IsInGuild() then
-			Sync.SendHello()
-		end
-	end)
+	scheduleWorldHello(8 + math.random() * 6)
 	scheduleHello()
 end
+
+ns.On("PLAYER_ENTERING_WORLD", function()
+	if not started then
+		return
+	end
+	-- Throttled by HELLO_MIN_GAP inside SendHello so login (LOGIN + ENTERING_WORLD) is one HELLO.
+	scheduleWorldHello(2 + math.random() * 3)
+end)
 
 -- Test support: forget runtime state.
 function Sync.ResetForTests()
@@ -712,6 +742,7 @@ function Sync.ResetForTests()
 	assembler = Protocol.NewAssembler()
 	sentIds, sentOrder, seenIds, seenOrder = {}, {}, {}, {}
 	seenVersions, lastInventorySeen, lastDataHeard, buckets, deferred, peers = {}, {}, {}, {}, {}, {}
+	lastManualAt, lastHelloAt = nil, nil
 	for key in pairs(stats) do
 		stats[key] = 0
 	end

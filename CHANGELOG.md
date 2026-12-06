@@ -1,5 +1,13 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (guild data sync: gossip + honest origin)
+
+- **Member-owned gossip:** professions, member extras and live event registrations already stored on a peer are retransmitted when the owner is offline (rate-limited INV/REQ/DATA). Officer-only data still needs an officer online. Tombstones are not gossiped by random members.
+- **Honest origin labels:** each client stamps received copies with local-only `syncedFrom` / `syncedAt` (stripped before send). Professions UI shows Detectado automaticamente, Manual, or Sincronizado de outro membro. Addon messages remain unauthenticated.
+- **HELLO triggers:** login, `PLAYER_ENTERING_WORLD` (1/min gap), newly seen addon peer (same gap), periodic 15 min, and `/tia sync` / Sync now.
+- **No schema bump** (still schema 2). Upgrade and reload keep SavedVariables; migration 1→2 still preserves professions and member extras.
+- New offline suite `tests/test_gossip.lua`. `lua5.1 tests/run.lua` and `luacheck` clean. In-game checklist: README section 12.7 E.
+
 ## Unreleased (black flat style, Settings gear, professions detection)
 
 - **Squared flat black style.** Square corners, 1 pixel borders (`style.borderSize`), a plain flat backdrop and a black palette with one muted gold accent for every frame; no Blizzard decorative textures. Clear idle, hover, selected and disabled states. All of it comes from the tokens in `UI/Layout.lua`, validated in `UI/LayoutEngine.lua`.

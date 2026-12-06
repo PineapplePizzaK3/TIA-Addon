@@ -83,7 +83,7 @@ T.test("text is cleaned and truncated on the way in", function()
 	T.falsy(stored.message:find("|", 1, true), "no hyperlinks")
 end)
 
-T.test("registrations: own only, officers may remove", function()
+T.test("registrations: own only locally; peers may gossip a live copy; officers may remove", function()
 	local client, Collections = setup("Member Surname")
 	local now = client.ns.Util.Now()
 	local eventId = "e1"
@@ -91,8 +91,13 @@ T.test("registrations: own only, officers may remove", function()
 		return { id = Collections.RegistrationId(eventId, character), eventId = eventId, character = character, role = "DPS", updatedAt = now, updatedBy = by }
 	end
 	T.eq(Collections.ApplyRemote("registrations", registration("Membertwo Surname", "Membertwo Surname"), "Membertwo Surname", MEMBER), "applied", "own sign-up")
-	T.eq(Collections.ApplyRemote("registrations", registration("Member Surname", "Membertwo Surname"), "Membertwo Surname", MEMBER), "rejected", "signing up someone else")
-	T.eq(Collections.ApplyRemote("registrations", registration("Member Surname", "Officer Surname"), "Officer Surname", OFFICER), "applied", "officer may sign someone up")
+	-- Gossip: a guild peer may deliver someone else's live registration; local Put still forbids it.
+	T.eq(Collections.ApplyRemote("registrations", registration("Member Surname", "Membertwo Surname"), "Membertwo Surname", MEMBER), "applied", "peer gossip of another member's sign-up")
+	T.eq(Collections.OriginOf(Collections.GetRecord("registrations", Collections.RegistrationId(eventId, "Member Surname"))), "synced", "gossip labelled synced")
+	local forged, why = Collections.Put("registrations", registration("Membertwo Surname", "Member Surname"))
+	T.eq(forged, nil, "local Put cannot sign up someone else")
+	T.ok(why, "reason given")
+	T.eq(Collections.ApplyRemote("registrations", registration("Officertwo Surname", "Officer Surname"), "Officer Surname", OFFICER), "applied", "officer may sign someone up")
 
 	local id = Collections.RegistrationId(eventId, "Membertwo Surname")
 	local tombstone = { id = id, deleted = true, character = "Membertwo Surname", updatedAt = now + 5, updatedBy = "Member Surname" }
@@ -100,7 +105,6 @@ T.test("registrations: own only, officers may remove", function()
 	tombstone.updatedBy = "Officer Surname"
 	T.eq(Collections.ApplyRemote("registrations", tombstone, "Officer Surname", OFFICER), "applied", "officer can remove")
 	T.ok(Collections.GetRecord("registrations", id).deleted, "tombstone stored")
-	T.eq(#Collections.List("registrations"), 1, "one live registration left")
 end)
 
 T.test("registration id must match event and character", function()
@@ -117,12 +121,18 @@ T.test("only officers can set the verified flag on a profession", function()
 	local record = { id = id, character = "Member Surname", profession = "Alchemy", skill = 300, verified = true, verifiedBy = "Member Surname", updatedAt = now, updatedBy = "Member Surname" }
 	T.eq(Collections.ApplyRemote("professions", record, "Member Surname", MEMBER), "applied", "own entry accepted")
 	T.eq(Collections.GetRecord("professions", id).verified, false, "verified stripped")
+	T.eq(Collections.OriginOf(Collections.GetRecord("professions", id)), "synced", "remote copy labelled synced")
 	record.updatedAt = now + 1
 	T.eq(Collections.ApplyRemote("professions", record, "Officer Surname", OFFICER), "applied", "officer verification")
 	T.eq(Collections.GetRecord("professions", id).verified, true, "verified kept for officers")
-	record.updatedAt = now + 2
-	record.character = "Membertwo Surname"
-	T.eq(Collections.ApplyRemote("professions", record, "Member Surname", MEMBER), "rejected", "entry for someone else")
+	-- Gossip: a peer may deliver another member's live profession; tombstones stay strict.
+	local otherId = Collections.ProfessionId("Membertwo Surname", "Alchemy")
+	local other = { id = otherId, character = "Membertwo Surname", profession = "Alchemy", skill = 50, updatedAt = now + 2, updatedBy = "Membertwo Surname" }
+	T.eq(Collections.ApplyRemote("professions", other, "Member Surname", MEMBER), "applied", "peer may gossip another's profession")
+	T.eq(Collections.OriginOf(Collections.GetRecord("professions", otherId)), "synced", "gossip origin")
+	T.eq(Collections.GetRecord("professions", otherId).syncedFrom, "Member Surname", "sender stamped")
+	local tomb = { id = otherId, deleted = true, character = "Membertwo Surname", updatedAt = now + 3, updatedBy = "Member Surname" }
+	T.eq(Collections.ApplyRemote("professions", tomb, "Member Surname", MEMBER), "rejected", "member cannot tombstone someone else")
 end)
 
 T.test("guild settings: only the guild master", function()
@@ -177,6 +187,14 @@ T.test("sender name without a surname still matches the record owner", function(
 	local id = Collections.ProfessionId("Member Surname", "Mining")
 	local record = { id = id, character = "Member Surname", profession = "Mining", skill = 100, updatedAt = now, updatedBy = "Member Surname" }
 	T.eq(Collections.ApplyRemote("professions", record, "Member", MEMBER), "applied", "first-name sender")
+	T.eq(Collections.GetRecord("professions", id).syncedFrom, "Member", "sender kept as delivered")
+	-- A different first name is still accepted as gossip for live professions, labelled synced.
 	record.updatedAt = now + 1
-	T.eq(Collections.ApplyRemote("professions", record, "Membertwo", MEMBER), "rejected", "different first name")
+	record.skill = 110
+	T.eq(Collections.ApplyRemote("professions", record, "Membertwo", MEMBER), "applied", "peer gossip with short name")
+	T.eq(Collections.GetRecord("professions", id).syncedFrom, "Membertwo", "gossip sender")
+	-- Officer-only data still rejects a member short name.
+	local ann = { id = "a1", title = "Hi", message = "There", priority = "Normal", author = "Member",
+		createdAt = now, expiresAt = 0, updatedAt = now, updatedBy = "Member" }
+	T.eq(Collections.ApplyRemote("announcements", ann, "Member", MEMBER), "rejected", "member cannot write officer data")
 end)

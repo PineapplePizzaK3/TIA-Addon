@@ -21,8 +21,33 @@ end
 
 local DETECTED_LABEL = "Detectado automaticamente"
 local MANUAL_LABEL = "Manual"
+local SYNCED_LABEL = "Sincronizado de outro membro"
 
--- Text and colour that say where the selected profession's numbers come from.
+-- Short list badge for a stored record on THIS computer.
+local function originBadge(record)
+	local origin = ns.Professions.OriginOf(record)
+	if origin == "synced" then
+		return "Sincronizado"
+	elseif origin == "detected" then
+		return "Detectado"
+	end
+	return "Manual"
+end
+
+-- Detail line: honest origin, plus the owner's claimed source when the copy was synced.
+local function originDetail(record)
+	local origin = ns.Professions.OriginOf(record)
+	if origin == "synced" then
+		local claimed = ns.Professions.SourceOf(record) == "detected" and "claimed detected" or "claimed manual"
+		local from = record.syncedFrom and (" from " .. record.syncedFrom) or ""
+		return SYNCED_LABEL .. from .. " (" .. claimed .. "; not proof)", false
+	elseif origin == "detected" then
+		return DETECTED_LABEL, true
+	end
+	return MANUAL_LABEL, false
+end
+
+-- Text and colour that say where the selected profession's numbers come from (mine form).
 local function sourceText(profession)
 	local detected = ns.Professions.Detected(profession)
 	local record = ns.Professions.Get(ns.Collections.ProfessionId(ns.Roster.PlayerName(), profession))
@@ -30,7 +55,7 @@ local function sourceText(profession)
 		return DETECTED_LABEL, true
 	end
 	if record then
-		return MANUAL_LABEL, false
+		return originDetail(record)
 	end
 	local state = ns.Professions.DetectionState()
 	if state == "unavailable" then
@@ -69,7 +94,18 @@ local function loadMine(page)
 	mine.Detect:SetDisabledState(false)
 	mine.loadedSignature = mineSignature(profession)
 	if record then
-		mine.Feedback:Set("muted", record.verified and ("Verified by " .. record.verifiedBy .. ". Editing clears this.") or (ns.Professions.SourceOf(record) == "detected" and "Read from the game for this character." or "Entered by you."))
+		local origin = ns.Professions.OriginOf(record)
+		local note
+		if record.verified then
+			note = "Verified by " .. record.verifiedBy .. ". Editing clears this."
+		elseif origin == "synced" then
+			note = "Copy received from a guild peer; addon messages are not authentication."
+		elseif origin == "detected" then
+			note = "Read from the game for this character."
+		else
+			note = "Entered by you."
+		end
+		mine.Feedback:Set("muted", note)
 	else
 		mine.Feedback:Set("muted", "")
 	end
@@ -318,7 +354,7 @@ function Tab.Refresh(page)
 				record.character,
 				record.profession,
 				record.maxSkill and ("%d/%d"):format(record.skill, record.maxSkill) or tostring(record.skill),
-				record.verified and "|cff55cc66Verified|r" or Theme.Muted(ns.Professions.SourceOf(record) == "detected" and "Detectado" or "Manual"),
+				record.verified and "|cff55cc66Verified|r" or Theme.Muted(originBadge(record)),
 			},
 		}
 	end
@@ -337,12 +373,23 @@ function Tab.Refresh(page)
 	Components.SetVisible(detail.Empty, record == nil)
 	if record then
 		detail.Title:SetText(("%s  -  %s %s"):format(record.character, record.profession, record.maxSkill and ("%d/%d"):format(record.skill, record.maxSkill) or tostring(record.skill)))
-		local detected = ns.Professions.SourceOf(record) == "detected"
+		local origin = ns.Professions.OriginOf(record)
+		local originLabel = originDetail(record)
+		local trustNote
+		if record.verified then
+			trustNote = "|cff55cc66Verified by " .. record.verifiedBy .. "|r"
+		elseif origin == "synced" then
+			trustNote = Theme.Muted("Received over guild addon messages; not authentication. Ask an officer to verify.")
+		elseif origin == "detected" then
+			trustNote = Theme.Muted("Read by the member's game client; not verified by an officer.")
+		else
+			trustNote = Theme.Muted("Entered by the member; not verified.")
+		end
 		local lines = {
-			"Source: " .. (detected and DETECTED_LABEL or MANUAL_LABEL),
+			"Origin: " .. originLabel,
 			"Specialisation: " .. (record.spec ~= "" and record.spec or "-"),
 			"Services: " .. (record.services ~= "" and record.services or "-"),
-			record.verified and ("|cff55cc66Verified by " .. record.verifiedBy .. "|r") or Theme.Muted(detected and "Read by the member's game client; not verified by an officer." or "Entered by the member; not verified."),
+			trustNote,
 			Theme.Muted(("Last updated by %s, %s"):format(record.updatedBy, Util.FormatDate(record.updatedAt))),
 		}
 		detail.Info:SetText(table.concat(lines, "\n"))
