@@ -1,5 +1,12 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (layer tab)
+
+- New **Layer** tab: your layer ID read from creature GUIDs (target, mouseover, nameplates; 5th GUID field, shown raw, never "Layer 1/2/3"), with zone, age and source of the reading. "Layer desconhecido" until a creature is seen; cleared on zone change, loading screen, instance and group join/leave (8 s settle). A new ID needs two different creatures.
+- Members with the addon share their layer over the GUILD channel on a separate prefix `TIALYR` (layer ID, zone, reading time, level, class, opt-in flag), rate limited both ways and checked against the local roster. The list shows members in your zone (or all zones) with the other layer highlighted, grouped by ID.
+- **Pedir invite** opens the chat box with `/w Name <message>` (configurable); nothing is sent automatically. Optional "Aceito pedidos de layer" opt-in. Settings in `settings.layer` (no schema change).
+- 11 new offline tests (193 in total); luacheck clean. Not tested in game: whether Forever's creature GUIDs change per layer is unverified, see README section 17.
+
 ## Unreleased (black flat style, Settings gear, professions detection)
 
 - **Squared flat black style.** Square corners, 1 pixel borders (`style.borderSize`), a plain flat backdrop and a black palette with one muted gold accent for every frame; no Blizzard decorative textures. Clear idle, hover, selected and disabled states. All of it comes from the tokens in `UI/Layout.lua`, validated in `UI/LayoutEngine.lua`.

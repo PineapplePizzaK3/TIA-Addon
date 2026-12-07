@@ -33,6 +33,8 @@ Services\GuildSettings.lua
 Services\Recruitment.lua
 Services\TargetAlert.lua
 Services\MinimapIcon.lua
+Services\LayerDetect.lua
+Services\LayerShare.lua
 UI\Layout.lua
 UI\LayoutEngine.lua
 UI\Theme.lua
@@ -51,6 +53,7 @@ Modules\Announcements.lua
 Modules\Recruitment.lua
 Modules\Administration.lua
 Modules\Settings.lua
+Modules\Layer.lua
 UI\RecruitPrompt.lua
 UI\MainWindow.lua
 Diagnostics.lua

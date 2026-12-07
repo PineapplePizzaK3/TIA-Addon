@@ -18,6 +18,12 @@ globals = {
 -- Game globals this addon reads. Only names listed in the README compatibility report
 -- (or standard widget API) belong here; luacheck will flag any other global.
 read_globals = {
+	"C_Map",
+	"ChatFrameUtil",
+	"ChatFrame_OpenChat",
+	"GetRealZoneText",
+	"GetZoneText",
+	"IsInInstance",
 	"AddonCompartmentFrame",
 	"C_AddOns",
 	"C_ChatInfo",

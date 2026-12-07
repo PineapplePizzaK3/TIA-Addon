@@ -130,6 +130,7 @@ Layout.DEFAULTS = {
 		{ key = "professions", label = "Professions", visible = true },
 		{ key = "events", label = "Events", visible = true },
 		{ key = "announcements", label = "Announcements", visible = true },
+		{ key = "layer", label = "Layer", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
 	},
@@ -157,6 +158,11 @@ Layout.DEFAULTS = {
 		announcements = panels(450, {
 			block("list", "left", 10),
 			block("details", "right", 10, "fill"),
+		}),
+		layer = panels(400, {
+			block("status", "left", 0, 176),
+			block("options", "left", 8, "fill"),
+			block("members", "right", 0, "fill"),
 		}),
 		recruitment = panels(410, {
 			block("session", "left", 0, 164),
