@@ -71,6 +71,11 @@ ns.Config = {
 			description = "News from the guild officers.",
 		},
 		{
+			key = "layer",
+			label = "Layer",
+			description = "Your layer read from creature GUIDs, other members' layers and an invite request.",
+		},
+		{
 			key = "recruitment",
 			label = "Recruitment",
 			phase = 6,

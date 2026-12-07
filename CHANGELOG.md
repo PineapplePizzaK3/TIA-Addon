@@ -1,5 +1,12 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (layer tab)
+
+- New **Layer** tab: your layer ID read from creature GUIDs (target, mouseover, nameplates; 5th GUID field, shown raw, never "Layer 1/2/3"), with zone, age and source of the reading. "Layer desconhecido" until a creature is seen; cleared on zone change, loading screen, instance and group join/leave (8 s settle). A new ID needs two different creatures.
+- Members with the addon share their layer over the GUILD channel on a separate prefix `TIALYR` (layer ID, zone, reading time, level, class, opt-in flag), rate limited both ways and checked against the local roster. The list shows members in your zone (or all zones) with the other layer highlighted, grouped by ID.
+- **Pedir invite** opens the chat box with `/w Name <message>` (configurable); nothing is sent automatically. Optional "Aceito pedidos de layer" opt-in. Settings in `settings.layer` (no schema change).
+- Offline suite `tests/test_layer.lua`; luacheck clean. Not tested in game: whether Forever's creature GUIDs change per layer is unverified, see README section 17.
+
 ## Unreleased (guild sync fix: Forever restricted flag + name matching)
 
 - **Root cause of "nothing syncs" on main:** `Sync.IsRestricted()` treated `C_ChatInfo.AreOutgoingAddonChatMessagesRestricted()` as a hard block. On Forever that flag stays **true in the open world** while `SendAddonMessage` still returns Success (KingsGambit self-check). The send queue never transmitted. Fix: gate only on `InChatMessagingLockdown`; trust the send result for real lockdowns.

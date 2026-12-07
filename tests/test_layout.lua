@@ -199,7 +199,7 @@ T.test("layout: invalid values fall back to defaults and are reported once", fun
 	T.eq(ns.Theme.fonts.large, "GameFontNormalLarge", "font default")
 	T.eq(ns.Theme.spacing.tabHeight, 26, "spacing default")
 	T.eq(ns.Layout.settings.header.logoText, "TIA", "escape codes refused")
-	T.eq(tabKeys(ns), "members,professions,events,announcements,recruitment,administration,overview", "unknown tab dropped, missing one appended")
+	T.eq(tabKeys(ns), "members,professions,events,announcements,layer,recruitment,administration,overview", "unknown tab dropped, missing one appended")
 	T.eq(#ns.Layout.problems, 8, "every problem counted")
 	T.contains(client:ChatText(), "8 setting(s) were invalid", "reported in chat")
 	client:Slash("")
@@ -215,7 +215,7 @@ T.test("layout: tab order, labels and hiding drive the tab bar", function()
 		}
 	end)
 	local ns = client.ns
-	T.eq(tabKeys(ns), "events,overview,members,announcements,recruitment,administration", "order and hiding")
+	T.eq(tabKeys(ns), "events,overview,members,announcements,layer,recruitment,administration", "order and hiding")
 	T.eq(ns.Layout.Tabs()[1].label, "Eventos", "label from the settings")
 	client:Slash("")
 	T.eq(ns.Navigation.GetSelected(), "events", "first visible tab opens first")

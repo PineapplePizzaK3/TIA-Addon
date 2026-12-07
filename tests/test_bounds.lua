@@ -399,7 +399,7 @@ T.test("settings: it is not a tab; the gear opens the page, a second click and a
 		keys[#keys + 1] = tab.key
 		T.ok(tab.key ~= "settings", "no settings tab")
 	end
-	T.eq(#keys, 7, "seven tabs")
+	T.eq(#keys, 8, "eight tabs")
 	T.eq(ns.Navigation.GetTabButton("settings"), nil, "no tab button")
 	local gear = gearOf(client)
 

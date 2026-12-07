@@ -827,4 +827,81 @@ Run `/console scriptErrors 1` first and copy any error text exactly.
 
 ### 16.7 Offline checks run
 
-`lua5.1 tests/run.lua` (187 tests) and `luacheck TerceiraIdadeAtiva tests` are clean. Suites include `tests/test_bounds.lua`, `tests/test_professions.lua` and `tests/test_gossip.lua` (offline-owner relay, origin stamps, PEW HELLO, SV preserve on upgrade/reload). The fake client mocks the profession APIs with the signatures above; it proves the addon logic, not what Forever returns. There is no UI simulator in this repository; the **TIA Guild Hub UI Editor** canvas lives outside it and does not know the `style`, `header.settingsIcon`, `notice` and minimap icon tokens, so a `Layout.lua` it exports will drop them.
+`lua5.1 tests/run.lua` and `luacheck TerceiraIdadeAtiva tests` are clean. Suites include `tests/test_bounds.lua`, `tests/test_professions.lua`, `tests/test_gossip.lua`, `tests/test_sync_transport.lua` and `tests/test_layer.lua`. The fake client mocks the profession APIs and layer GUIDs; it proves the addon logic, not what Forever returns. There is no UI simulator in this repository; the **TIA Guild Hub UI Editor** canvas lives outside it and does not know the `style`, `header.settingsIcon`, `notice` and minimap icon tokens, so a `Layout.lua` it exports will drop them.
+
+## 17. Layer tab (layer swap helper)
+
+A **Layer** tab (between Announcements and Recruitment) shows which layer you are on, which layer other online members with the addon reported, and prepares a whisper to ask one of them for an invite. The tab is in Portuguese. Nothing in it sends chat by itself.
+
+### 17.1 How the layer is detected
+
+There is **no layer API** in the game. The addon uses the method layer addons use: the GUID of a creature (NPC or monster) contains the ID of the zone instance it was spawned in.
+
+```
+Creature-0-<serverID>-<instanceID>-<zoneUID>-<npcID>-<spawnUID>
+```
+
+- `UnitGUID` is read (in `pcall`, secret values skipped) for the **target** (`PLAYER_TARGET_CHANGED`), the **mouseover** unit (`UPDATE_MOUSEOVER_UNIT`) and every **nameplate** that appears (`NAME_PLATE_UNIT_ADDED`). Only `Creature` and `Vehicle` GUIDs count; players, pets and objects are ignored.
+- The 5th field (`zoneUID`) is the layer ID. It is shown **raw** ("Layer ID 4021"). The addon does not turn it into "Layer 1/2/3": there is no reliable way to know how many layers a zone has or in which order, and IDs of **different zones cannot be compared** (each zone has its own IDs).
+- A reading belongs to the zone it was taken in (key: `C_Map.GetBestMapForUnit("player")`, else the zone name from `GetRealZoneText`/`GetZoneText`). It is **cleared** on a zone change (`ZONE_CHANGED_NEW_AREA`, and also whenever the zone key no longer matches), a loading screen (`LOADING_SCREEN_ENABLED`, `PLAYER_ENTERING_WORLD`), inside an instance (`IsInInstance`, nothing is read there) and when you **join or leave a group** (`GROUP_JOINED`, `GROUP_LEFT`): the server may move you to the leader's layer. For 8 seconds after a group change readings are ignored ("Aguardando a troca de grupo") because the move happens a moment later.
+- Until a creature is seen the tab says **"Layer desconhecido"**. With a reading it shows the ID, the zone, how old the reading is, where it came from (alvo, mouse, placa de nome) and how many different creatures confirmed it.
+- A **different** ID replaces the current one only after it is seen on **two different creatures** (different `spawnUID`). One nameplate of a creature from the neighbouring zone, near a border, would otherwise flip the result. The pending ID is shown in the "Outro ID" row.
+
+| Item | Status | Evidence |
+|---|---|---|
+| GUID field order `Type-0-serverID-instanceID-zoneUID-npcID-spawnUID` | **Field order verified in the Forever UI source**: Blizzard reads field 6 of a unit GUID as the npc id | `Blizzard_PTRFeedback_Tooltips.lua`, `select(6, strsplit("-", guid))`, `Gethe/wow-ui-source` branch `forever`, build 1.60.1.71309 |
+| `zoneUID` differs per layer and stays the same within one layer of a zone | **Unverified on Forever.** It is how Classic Era layer addons work; Forever runs on the modern engine, where the same field identifies the zone shard | Community knowledge, not documented by Blizzard |
+| `UnitGUID(unit)` | Documented; flagged `SecretWhenUnitIdentityRestricted`, so the addon skips secret values | `UnitDocumentation.lua` (forever) |
+| `C_Map.GetBestMapForUnit("player")` | Documented ("only works for the player and party members") | `MapDocumentation.lua` |
+| `GetRealZoneText()`, `GetZoneText()` | Documented | `ZoneScriptDocumentation.lua` |
+| `IsInInstance()` returns `isInInstance, instanceType` | Documented | `InstanceDocumentation.lua` |
+| Events `PLAYER_TARGET_CHANGED`, `UPDATE_MOUSEOVER_UNIT`, `NAME_PLATE_UNIT_ADDED`, `ZONE_CHANGED_NEW_AREA`, `PLAYER_ENTERING_WORLD`, `LOADING_SCREEN_ENABLED`, `GROUP_JOINED`, `GROUP_LEFT`, `CHAT_MSG_ADDON` | Documented. Each is registered through `pcall`, so an unknown event is skipped without an error | `UnitDocumentation`, `NamePlateManagerDocumentation`, `MapDocumentation`, `SystemDocumentation`, `LoadingScreenDocumentation`, `PartyInfoDocumentation`, `ChatInfoDocumentation` |
+| `ChatFrameUtil.SendTellWithMessage(name, text)` opens the chat box with `/w name text` without sending | **Verified in the Forever UI source** (`Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua`). Fallbacks: `ChatFrameUtil.OpenChat("/w name text")`, then the deprecated `ChatFrame_OpenChat` alias | forever branch |
+| Whisper to a name with a surname ("First Surname") through `/w` | **Unverified**; the Camelot friends list calls `ChatFrameUtil.SendTell(name)` with full names the same way | `Blizzard_FriendsFrame/Camelot/FriendsFrame.lua` |
+| How long after joining a group the server moves you, and whether a loading screen appears | **Unverified**; the 8 second wait is a guess | |
+
+### 17.2 Sharing with the guild
+
+- Own addon-message prefix **`TIALYR`** on the **GUILD** channel (separate from guild data sync, so it does not touch `Communication/Sync.lua`). One message, never chunked:
+  - `L1|S|<layer>|<instanceID>|<mapID>|<zone>|<readAt>|<level>|<class>|<flags>`: my state. `<layer>` is the raw ID, `?` (unknown) or `I` (in an instance); `<readAt>` is the server time of the reading; `<flags>` is `a` when "Aceito pedidos de layer" is on.
+  - `L1|Q`: "send me yours".
+- **Sending:** when the layer changes or is cleared, at most one state message every 15 seconds (changes in between are merged), a refresh every 10 minutes only while the layer is known, a query 10 to 15 seconds after login, and the **Atualizar** button (at most once a minute). Queries from several members are answered with one message. Nothing is sent while "Compartilhar meu layer" is off (switching it off sends one last "unknown" so the others stop showing the old ID), outside a guild, or while the game blocks addon messages.
+- **Receiving:** only on `GUILD` with the `TIALYR` prefix; one message per sender every 3 seconds (the rest are dropped and counted); the sender must be in **your** guild roster; every field is checked (layer digits, numbers, level 0 to 100, known class file, zone length, flags); the class must match the roster; a reading time more than 5 minutes in the future is refused and one more than 2 hours old is shown as unknown. Level and class shown come from the **roster** when it has them. Members not heard from for 30 minutes are dropped; readings older than 10 minutes are marked "(antiga)".
+- **Trust:** addon messages are not authentication. A member can send a wrong layer ID on purpose or by mistake; the tooltip of every row says "Enviado pelo addon do membro; não verificado pelo jogo". Only online members who run the addon appear.
+
+### 17.3 The tab
+
+- **Meu layer:** status ("Layer ID ...", "Layer desconhecido", "Em instância", "Aguardando a troca de grupo"), zone, age and source of the reading, pending or previous ID. The tooltip explains that the ID is raw.
+- **Opções** (saved per computer in `settings.layer`, no schema change): "Compartilhar meu layer com a guilda" (on by default), "Aceito pedidos de layer" (off by default; you then show a green `*` next to your name), and the whisper text (up to 120 characters, colour codes and `|` removed).
+- **Membros com o addon:** dropdown "Mostrar: Minha zona / Todas as zonas", **Atualizar**, a list (Nome, Nv, Layer, Zona, Leitura). In your zone, an ID **different from yours is amber** and the same ID is green; other zones are grey and never compared. Rows are sorted: different layer first, then same, then unknown. Below the list, "Por ID nesta zona" groups members by ID. Every row has a tooltip with the details.
+- **Pedir invite:** for the selected member, opens the chat box with `/w Name <your message>`. You read it and press Enter; the addon never calls `SendChatMessage`. Disabled with no selection, for a member on your own layer or in an instance; the tooltip warns when the member did not tick "Aceito pedidos de layer".
+- Layout tokens: page `layer` in `UI/Layout.lua` with blocks `status`, `options` and `members`.
+
+### 17.4 Limits
+
+- No reading without a creature nearby: in a city with only players around the layer stays unknown until you target or mouse over an NPC.
+- The ID can be wrong for a moment near zone borders (that is why a change needs two creatures), and right after a group change.
+- The game can move you to another layer without any event; the age of the reading is the only hint. Target or mouse over a creature again to refresh it.
+- IDs are not layer numbers and mean nothing across zones.
+- Members without the addon, offline members and members with sharing off are not shown.
+
+### 17.5 In-game test checklist (layer)
+
+Run `/console scriptErrors 1` first and copy any error text exactly. Two guild members with the addon are needed for steps 5 to 9.
+
+1. [ ] `/reload`, open `/tia`: the **Layer** tab is there, all tab labels fit, no Lua error. The tab says "Layer desconhecido".
+2. [ ] Target an NPC or monster: "Layer ID <número>" appears with zone, "agora (alvo, 1 criatura)". Mouse over other creatures: the creature count grows. Copy the ID. Target a player: nothing changes.
+3. [ ] Wait two minutes with the tab open: the age goes up ("há 2 min").
+4. [ ] Run `/run local g=UnitGUID("target") print(g)` on a creature and check that the 5th field is the ID shown. Repeat in the same zone after a known layer change (for example after joining a friend on another layer): **the ID must change**. Report if it does not.
+5. [ ] Ride into another zone: the reading is cleared ("nenhuma desde troca de zona"), then a creature gives a new ID. Enter a dungeon: "Em instância"; leave: unknown until a creature is seen.
+6. [ ] Second member in the same zone on another layer: within about 20 seconds both lists show each other, the other ID in **amber**, and "Por ID nesta zona" shows two groups. Same layer: green, one group.
+7. [ ] Select the member on the other layer and click **Pedir invite**: the chat box opens with `/w Name Surname <mensagem>` and is **not sent**. Press Enter yourself and check the whisper arrives (this checks names with a surname). Change the message in Opções, Salvar, and try again.
+8. [ ] Have the other member invite you: right after joining the tab says "Aguardando a troca de grupo", then unknown; target a creature: the ID should now be the inviter's. Note how many seconds the move took.
+9. [ ] Tick "Aceito pedidos de layer" on one client: the other sees a green `*` and the tooltip says "Aceita pedidos de layer". Untick "Compartilhar meu layer": the other client shows your layer as "desconhecido".
+10. [ ] "Mostrar: Todas as zonas" with members in different zones: they appear in grey, with their own IDs, never amber.
+11. [ ] **Atualizar** twice in a row: the second click says to wait.
+
+### 17.6 Offline checks run
+
+`lua5.1 tests/run.lua` (193 tests) and `luacheck TerceiraIdadeAtiva tests` are clean. New suite `tests/test_layer.lua` (11 tests): GUID parsing (creature, vehicle, player, pet, object, zone 0, malformed, secret), unknown state, readings from target, mouseover and nameplates, age, the two-creature rule, clearing on zone change (with and without the event), loading screens, group join and leave with the settle time, instances, missing zone APIs, two clients exchanging layers with roster level and class, grouping, other zones, rate limits for sending and receiving, the query cooldown and single answer, roster and format validation, sharing off, the invite whisper with its two fallbacks and no chat API, the whisper text limits, and the tab (unknown text, amber highlight, invite button states, age tick, dropdown and opt-in). GUIDs, zones and the chat functions are mocks shaped like the Forever documentation; the tests prove the addon logic, not that Forever's creature GUIDs change per layer.
+
