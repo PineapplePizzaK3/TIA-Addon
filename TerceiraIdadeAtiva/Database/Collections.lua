@@ -14,6 +14,18 @@ ns.Collections = Collections
 
 local TOMBSTONE_DAYS = 30
 
+-- Member-owned collections any online guild peer may retransmit. Receivers still require the
+-- sender to be in the local roster; deletions and the verified flag stay owner/officer-only.
+-- Addon messages are not authentication: gossip copies are labelled "synced" in the UI.
+local GOSSIP = {
+	professions = true,
+	memberMeta = true,
+	registrations = true,
+}
+
+-- Local-only annotations; never put on the wire (see ForWire).
+local LOCAL_ONLY = { syncedFrom = true, syncedAt = true }
+
 local defs = {}
 local order = {}
 local listeners = {}
@@ -36,7 +48,38 @@ function Collections.MemberMetaId(character)
 	return ("m:%d"):format(Util.Hash(norm(character) or ""))
 end
 
--- ctx = { sender = name as given, officer = bool, leader = bool, existing = record|nil }
+function Collections.AllowsGossip(name)
+	return GOSSIP[name] == true
+end
+
+-- Copy of a record safe to send: drops reception stamps so peers do not inherit our labels.
+function Collections.ForWire(record)
+	if type(record) ~= "table" then
+		return record
+	end
+	local out = Util.Copy(record)
+	for key in pairs(LOCAL_ONLY) do
+		out[key] = nil
+	end
+	return out
+end
+
+-- Honest origin on THIS computer: "synced" | "detected" | "manual".
+-- "detected" is only meaningful for professions (game API on the owner's client).
+function Collections.OriginOf(record)
+	if type(record) ~= "table" then
+		return "manual"
+	end
+	if type(record.syncedFrom) == "string" and record.syncedFrom ~= "" then
+		return "synced"
+	end
+	if record.source == "detected" then
+		return "detected"
+	end
+	return "manual"
+end
+
+-- ctx = { sender = name as given, officer = bool, leader = bool, existing = record|nil, remote = bool }
 local function officerOnly(_, ctx)
 	if ctx.officer then
 		return true
@@ -55,6 +98,17 @@ local function ownOrOfficer(record, ctx)
 		return false, "record belongs to someone else"
 	end
 	return true
+end
+
+-- Live member-owned records may arrive from any guild peer (gossip). Tombstones stay strict.
+local function gossipOrOwn(record, ctx, ownerCheck)
+	if record.deleted then
+		return ownerCheck(record, ctx)
+	end
+	if ctx.remote then
+		return true
+	end
+	return ownerCheck(record, ctx)
 end
 
 local function define(def)
@@ -94,7 +148,7 @@ define({
 			end
 			return false, "not your registration"
 		end
-		return ownOrOfficer(record, ctx)
+		return gossipOrOwn(record, ctx, ownOrOfficer)
 	end,
 	max = 3000,
 })
@@ -120,7 +174,7 @@ define({
 			record.verified = false
 			record.verifiedBy = ""
 		end
-		return ownOrOfficer(record, ctx)
+		return gossipOrOwn(record, ctx, ownOrOfficer)
 	end,
 	max = 1500,
 })
@@ -138,7 +192,7 @@ define({
 		if record.id ~= Collections.MemberMetaId(record.character) then
 			return false, "member id does not match"
 		end
-		return ownOrOfficer(record, ctx)
+		return gossipOrOwn(record, ctx, ownOrOfficer)
 	end,
 	max = 1000,
 })
@@ -300,7 +354,8 @@ end
 
 -- Applies a record received from another member. `sender` is the addon-message sender
 -- string; `trust` = { officer = bool, leader = bool } comes from the local roster,
--- never from the message.
+-- never from the message. Accepted gossip copies are stamped with syncedFrom/syncedAt
+-- (local only) so the UI can label them honestly.
 -- Returns "applied", "stale" or "rejected", plus a reason.
 function Collections.ApplyRemote(name, raw, sender, trust)
 	local def = defs[name]
@@ -324,10 +379,13 @@ function Collections.ApplyRemote(name, raw, sender, trust)
 		officer = trust.officer == true,
 		leader = trust.leader == true,
 		existing = existing,
+		remote = true,
 	})
 	if not ok then
 		return "rejected", why or "not allowed"
 	end
+	record.syncedFrom = sender
+	record.syncedAt = Util.Now()
 	local stored, storeReason = store(name, record, "remote")
 	if not stored then
 		return "rejected", storeReason
@@ -335,18 +393,22 @@ function Collections.ApplyRemote(name, raw, sender, trust)
 	return "applied"
 end
 
--- Receivers judge a record by who SENDS it, never by who it claims to be from. So a member
--- may only pass on records that member could have written; everything else stays quiet.
+-- Live member-owned records may be retransmitted by any peer that already holds them.
+-- Officer-only data and tombstones still require the sender to be allowed to write them.
 function Collections.CanRelay(name, record)
 	local def = defs[name]
-	if not (def and ns.db) then
+	if not (def and ns.db and type(record) == "table") then
 		return false
+	end
+	if GOSSIP[name] and not record.deleted then
+		return true
 	end
 	local ok = def.authorize(Util.Copy(record), {
 		sender = ns.Roster.PlayerName(),
 		officer = ns.Permissions.IsOfficer(),
 		leader = ns.Permissions.IsLeader(),
-		existing = nil,
+		existing = container(name) and container(name)[record.id] or nil,
+		remote = false,
 	})
 	return ok == true
 end
@@ -365,6 +427,9 @@ function Collections.Put(name, fields)
 	local candidate = Util.Copy(fields)
 	candidate.updatedAt = existing and math.max(now, (existing.updatedAt or 0) + 1) or now
 	candidate.updatedBy = me
+	-- A local write is authoritative for this computer: drop any previous sync stamp.
+	candidate.syncedFrom = nil
+	candidate.syncedAt = nil
 	local record, reason = def.validate(candidate, now + Validation.LIMITS.clockSkew)
 	if not record then
 		return nil, "Invalid data: " .. tostring(reason)
@@ -374,10 +439,13 @@ function Collections.Put(name, fields)
 		officer = ns.Permissions.IsOfficer(),
 		leader = ns.Permissions.IsLeader(),
 		existing = existing,
+		remote = false,
 	})
 	if not ok then
 		return nil, why or "You are not allowed to do that."
 	end
+	record.syncedFrom = nil
+	record.syncedAt = nil
 	local stored, storeReason = store(name, record, "local")
 	if not stored then
 		return nil, "Could not save: " .. tostring(storeReason)

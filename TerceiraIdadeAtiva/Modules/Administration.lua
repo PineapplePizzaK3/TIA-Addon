@@ -15,7 +15,7 @@ ns.AdministrationTab = Tab
 local STATE_TEXT = {
 	idle = "|cff55cc66Ready|r",
 	queued = "|cffffb347Sending...|r",
-	restricted = "|cffffb347Paused: the game blocks addon messages right now (combat or instance)|r",
+	restricted = "|cffffb347Paused: InChatMessagingLockdown (real lockdown)|r",
 	off = "|cffff5555Switched off on this computer|r",
 	noguild = "Not in a guild",
 }
@@ -63,7 +63,7 @@ local function createSync(page, parent)
 		ns.db.settings.syncEnabled = not ns.Sync.IsEnabled()
 		panel.Feedback:Set("ok", ns.Sync.IsEnabled() and "Sync is on." or "Sync is off: nothing is sent or accepted.")
 		if ns.Sync.IsEnabled() then
-			ns.Sync.SendHello()
+			ns.Sync.SendHello(true)
 		end
 		Tab.Refresh(page)
 	end

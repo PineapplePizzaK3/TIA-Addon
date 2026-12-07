@@ -29,6 +29,7 @@ local MAX_RETRIES = 6
 local MAX_DEFERRED = 60
 local HELLO_INTERVAL = 15 * 60
 local MANUAL_COOLDOWN = 30
+local HELLO_MIN_GAP = 60
 local SUPPRESS_SECONDS = 45
 local QUIET_SECONDS = 2
 local MAX_DEFERRALS = 12
@@ -54,7 +55,12 @@ local deferred = {}
 local peers = {}
 local lastManualAt
 local lastHelloAt
+local lastSendAt
+local lastSendResult
+local lastReceiveAt
 local started = false
+local syncDebug = false
+local recentTraffic = {}
 
 local stats = { sent = 0, received = 0, applied = 0, stale = 0, rejected = 0, dropped = 0, rateLimited = 0 }
 Sync.stats = stats
@@ -87,6 +93,35 @@ local function remember(set, order, key, limit)
 	end
 end
 
+-- Verbose sync log: always when /tia sync debug is on, otherwise only with /tia debug.
+function Sync.Trace(fmt, ...)
+	if not syncDebug and not ns.IsDebug() then
+		return
+	end
+	ns.Print("|cff88ccff[sync]|r " .. (select("#", ...) > 0 and fmt:format(...) or fmt))
+end
+
+function Sync.NoteTraffic(kind, sender, detail)
+	recentTraffic[#recentTraffic + 1] = {
+		at = clock(),
+		kind = kind,
+		sender = sender and ns.SafeText(sender) or nil,
+		detail = detail and ns.SafeText(detail) or nil,
+	}
+	if #recentTraffic > 12 then
+		table.remove(recentTraffic, 1)
+	end
+end
+
+function Sync.SetDebug(enabled)
+	syncDebug = enabled == true
+	return syncDebug
+end
+
+function Sync.IsDebug()
+	return syncDebug
+end
+
 local function reject(sender, reason)
 	stats.rejected = stats.rejected + 1
 	local list = Sync.rejections
@@ -94,7 +129,8 @@ local function reject(sender, reason)
 	if #list > 10 then
 		table.remove(list, 1)
 	end
-	ns.Debug("Sync rejected from %s: %s", ns.SafeText(sender), reason)
+	Sync.NoteTraffic("reject", sender, reason)
+	Sync.Trace("rejected from %s: %s", ns.SafeText(sender), reason)
 end
 
 -- Availability ----------------------------------------------------------------------------
@@ -115,9 +151,15 @@ local function boolCall(path1, path2)
 	return ok and result == true
 end
 
--- True while the client refuses addon messages (boss fights, PvP matches).
+-- True only when the client is in a hard messaging lockdown.
+--
+-- Do NOT consult AreOutgoingAddonChatMessagesRestricted(): on Forever that flag stays
+-- true in the open world while SendAddonMessage still returns Success (confirmed by
+-- KingsGambit's in-game self-check). Using it as a pre-send gate left the queue stuck
+-- forever and nothing was ever transmitted. Real refusals come back as
+-- AddOnMessageLockdown from the send result and are retried below.
 function Sync.IsRestricted()
-	return boolCall("C_ChatInfo", "InChatMessagingLockdown") or boolCall("C_ChatInfo", "AreOutgoingAddonChatMessagesRestricted")
+	return boolCall("C_ChatInfo", "InChatMessagingLockdown")
 end
 
 -- Sending ----------------------------------------------------------------------------------
@@ -140,10 +182,33 @@ function Sync.SetSendFunction(fn)
 	sendFunction = fn
 end
 
+local function ensurePrefix()
+	if not (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) then
+		return false
+	end
+	if C_ChatInfo.IsAddonMessagePrefixRegistered and C_ChatInfo.IsAddonMessagePrefixRegistered(Config.COMM_PREFIX) then
+		return true
+	end
+	local ok, result = pcall(C_ChatInfo.RegisterAddonMessagePrefix, Config.COMM_PREFIX)
+	ns.state.prefixResult = ok and result or result
+	local name = type(result) == "string" and result or resultName(result)
+	if not ok then
+		Sync.Trace("prefix register error: %s", ns.SafeText(result))
+		return false
+	end
+	-- Success / DuplicatePrefix / nil / true / 0 all mean we can use the prefix.
+	if result == nil or result == true or result == 0 or name == "Success" or name == "DuplicatePrefix" then
+		return true
+	end
+	Sync.Trace("prefix register result: %s", ns.SafeText(name or result))
+	return C_ChatInfo.IsAddonMessagePrefixRegistered and C_ChatInfo.IsAddonMessagePrefixRegistered(Config.COMM_PREFIX)
+end
+
 local function defaultSend(text)
 	if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then
 		return "missing"
 	end
+	ensurePrefix()
 	local ok, result = pcall(C_ChatInfo.SendAddonMessage, Config.COMM_PREFIX, text, "GUILD")
 	if not ok then
 		return "error"
@@ -151,7 +216,7 @@ local function defaultSend(text)
 	return result
 end
 
--- Classifies a send result: "ok", "throttle", "restricted", "noguild" or "fail".
+-- Classifies a send result: "ok", "throttle", "restricted", "noguild", "noprefix" or "fail".
 local function classify(result)
 	if result == nil or result == true or result == 0 or result == "Success" then
 		return "ok"
@@ -165,6 +230,8 @@ local function classify(result)
 		return "restricted"
 	elseif name == "NotInGuild" then
 		return "noguild"
+	elseif name == "InvalidPrefix" then
+		return "noprefix"
 	end
 	return "fail"
 end
@@ -219,16 +286,33 @@ function pump()
 	end
 
 	local text = message.parts[message.index]
-	local outcome = classify((sendFunction or defaultSend)(text))
+	local rawResult = (sendFunction or defaultSend)(text)
+	local outcome = classify(rawResult)
 	if outcome == "ok" then
 		stats.sent = stats.sent + 1
+		lastSendAt = clock()
+		lastSendResult = "ok"
+		Sync.NoteTraffic("sent", nil, text)
+		Sync.Trace("sent %s", text:sub(1, 48))
 		message.index = message.index + 1
 		if message.index > #message.parts then
 			table.remove(queue, 1)
 		end
 		return schedulePump(SEND_INTERVAL)
+	elseif outcome == "noprefix" then
+		ensurePrefix()
+		message.retries = (message.retries or 0) + 1
+		lastSendResult = "noprefix"
+		Sync.Trace("send InvalidPrefix; re-registered, retry %d", message.retries)
+		if message.retries > MAX_RETRIES then
+			stats.dropped = stats.dropped + 1
+			table.remove(queue, 1)
+			return schedulePump(SEND_INTERVAL)
+		end
+		return schedulePump(RETRY_THROTTLED)
 	elseif outcome == "throttle" or outcome == "restricted" then
 		message.retries = (message.retries or 0) + 1
+		lastSendResult = outcome
 		if message.retries > MAX_RETRIES then
 			stats.dropped = stats.dropped + 1
 			table.remove(queue, 1)
@@ -236,11 +320,13 @@ function pump()
 		end
 		return schedulePump(outcome == "throttle" and RETRY_THROTTLED or RETRY_RESTRICTED)
 	elseif outcome == "noguild" then
+		lastSendResult = "noguild"
 		queue = {}
 		return
 	end
 	stats.dropped = stats.dropped + 1
-	ns.Debug("Sync send failed (%s); message dropped.", ns.SafeText(text and text:sub(1, 12)))
+	lastSendResult = outcome
+	Sync.Trace("send failed (%s → %s); dropped", ns.SafeText(rawResult), outcome)
 	table.remove(queue, 1)
 	schedulePump(SEND_INTERVAL)
 end
@@ -296,7 +382,7 @@ function Sync.Publish(name, record)
 	end
 	local key = name .. ":" .. record.id
 	seenVersions[key] = { ts = record.updatedAt, at = clock() }
-	enqueue({ t = "DATA", c = name, r = record }, "DATA:" .. key)
+	enqueue({ t = "DATA", c = name, r = Collections.ForWire(record) }, "DATA:" .. key)
 end
 
 local function digests()
@@ -307,11 +393,17 @@ local function digests()
 	return out
 end
 
-function Sync.SendHello()
+-- Pass `false` for automatic nudges (enter-world / new peer) that respect HELLO_MIN_GAP.
+-- Any other call (nil/true), including `/tia sync` and tests, always announces.
+function Sync.SendHello(force)
 	if not (IsInGuild and IsInGuild()) then
 		return false, "not in a guild"
 	end
-	lastHelloAt = clock()
+	local now = clock()
+	if force == false and lastHelloAt and now - lastHelloAt < HELLO_MIN_GAP then
+		return false, "hello recently sent"
+	end
+	lastHelloAt = now
 	return enqueue({ t = "HELLO", v = Protocol.VERSION, d = digests() }, "HELLO")
 end
 
@@ -331,7 +423,7 @@ local function sendRecordIfNeeded(name, id, askedAt)
 		return
 	end
 	seenVersions[key] = { ts = record.updatedAt, at = clock() }
-	enqueue({ t = "DATA", c = name, r = record }, "DATA:" .. key, record.updatedAt)
+	enqueue({ t = "DATA", c = name, r = Collections.ForWire(record) }, "DATA:" .. key, record.updatedAt)
 end
 
 -- Listen before talking: while another member is already answering for this collection,
@@ -400,10 +492,20 @@ local handlers = {}
 local scheduleRetry
 
 function handlers.HELLO(sender, message)
+	local wasKnown = peers[Util.NormalizeName(sender) or ""] ~= nil
 	touchPeer(sender, message.v)
 	if message.v ~= Protocol.VERSION then
 		reject(sender, "incompatible sync version " .. tostring(message.v))
 		return
+	end
+	-- A newly seen peer with the addon: announce our digests too (rate-limited) so they
+	-- can pull anything we hold that their HELLO did not already request via INV.
+	if not wasKnown then
+		after(1 + math.random() * 4, function()
+			if Sync.IsEnabled() and IsInGuild and IsInGuild() then
+				Sync.SendHello(false)
+			end
+		end)
 	end
 	local mine = digests()
 	for _, name in ipairs(Collections.Names()) do
@@ -521,8 +623,11 @@ function handlers.DATA(sender, message)
 		if ns.db and ns.db.sync then
 			ns.db.sync.lastSyncAt = Util.Now()
 		end
+		Sync.NoteTraffic("applied", sender, name .. ":" .. tostring(record.id))
+		Sync.Trace("applied %s:%s from %s", name, ns.SafeText(record.id), ns.SafeText(sender))
 	elseif outcome == "stale" then
 		stats.stale = stats.stale + 1
+		Sync.Trace("stale %s from %s", name, ns.SafeText(sender))
 	else
 		reject(sender, ("%s record: %s"):format(name, ns.SafeText(reason)))
 	end
@@ -569,7 +674,8 @@ local function process(sender, text)
 end
 
 function Sync.HandleAddonMessage(prefix, text, channel, sender)
-	if prefix ~= Config.COMM_PREFIX or channel ~= "GUILD" then
+	-- Forever/retail may vary channel letter-case; accept any spelling of GUILD.
+	if prefix ~= Config.COMM_PREFIX or type(channel) ~= "string" or channel:upper() ~= "GUILD" then
 		return
 	end
 	if type(text) ~= "string" or ns.IsSecret(text) or text:sub(1, #Protocol.TAG + 1) ~= Protocol.TAG .. "|" then
@@ -589,18 +695,20 @@ function Sync.HandleAddonMessage(prefix, text, channel, sender)
 	if sentIds[id] then
 		return
 	end
-	local mine = Util.NormalizeName(Roster.PlayerName())
-	if mine and Util.NormalizeName(sender) == mine then
+	-- SameCharacter so "First-Surname" echoes match "First Surname" PlayerName.
+	if Util.SameCharacter(sender, Roster.PlayerName()) then
 		return
 	end
 	if not takeToken(sender) then
 		stats.rateLimited = stats.rateLimited + 1
+		Sync.Trace("rate-limited %s", ns.SafeText(sender))
 		return
 	end
 	-- The roster arrives a moment after login; hold early messages instead of dropping them.
 	if not Roster.IsReady() then
 		if #deferred < MAX_DEFERRED then
 			deferred[#deferred + 1] = { sender = sender, text = text }
+			Sync.Trace("deferred from %s (roster not ready)", ns.SafeText(sender))
 		end
 		return
 	end
@@ -609,6 +717,9 @@ function Sync.HandleAddonMessage(prefix, text, channel, sender)
 		return
 	end
 	remember(seenIds, seenOrder, dedupKey, 600)
+	lastReceiveAt = clock()
+	Sync.NoteTraffic("recv", sender, text:match("^([^|]+|[^|]+|%d+|%d+)") or text:sub(1, 24))
+	Sync.Trace("recv from %s: %s", ns.SafeText(sender), text:sub(1, 40))
 	process(sender, text)
 end
 
@@ -637,6 +748,14 @@ function Sync.GetPeers()
 	return list
 end
 
+local function prefixRegistered()
+	if C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered then
+		local ok, value = pcall(C_ChatInfo.IsAddonMessagePrefixRegistered, Config.COMM_PREFIX)
+		return ok and value == true
+	end
+	return false
+end
+
 -- state: off | noguild | restricted | queued | idle
 function Sync.GetStatus()
 	local state
@@ -651,14 +770,74 @@ function Sync.GetStatus()
 	else
 		state = "idle"
 	end
+	local flagRestricted = boolCall("C_ChatInfo", "AreOutgoingAddonChatMessagesRestricted")
 	return {
 		state = state,
 		queued = #queue,
 		peers = #Sync.GetPeers(),
 		lastSyncAt = ns.db and ns.db.sync and ns.db.sync.lastSyncAt or 0,
 		lastHelloAt = lastHelloAt,
+		lastSendAt = lastSendAt,
+		lastSendResult = lastSendResult,
+		lastReceiveAt = lastReceiveAt,
+		prefix = Config.COMM_PREFIX,
+		prefixRegistered = prefixRegistered(),
+		prefixResult = ns.state and ns.state.prefixResult,
+		-- Informational only: Forever keeps this true in open world; we do not gate on it.
+		outgoingFlagRestricted = flagRestricted,
+		lockdown = Sync.IsRestricted(),
+		debug = syncDebug,
 		stats = stats,
+		rejections = Sync.rejections,
+		traffic = recentTraffic,
+		playerName = Roster.PlayerName(),
+		playerNormalized = Util.NormalizeName(Roster.PlayerName()),
 	}
+end
+
+-- Chat dump for /tia sync status.
+function Sync.PrintStatus()
+	local status = Sync.GetStatus()
+	ns.Print("Sync status:")
+	ns.Print("  state: %s | queue: %d | peers: %d | debug: %s", status.state, status.queued, status.peers, tostring(status.debug))
+	ns.Print("  prefix %s registered: %s (register result: %s)", status.prefix, tostring(status.prefixRegistered), ns.SafeText(status.prefixResult))
+	ns.Print("  player: %s (normalized: %s)", ns.SafeText(status.playerName), ns.SafeText(status.playerNormalized))
+	ns.Print("  last send: %s (result %s) | last recv: %s | last hello: %s | last applied: %s",
+		status.lastSendAt and string.format("%.1fs ago", clock() - status.lastSendAt) or "never",
+		ns.SafeText(status.lastSendResult, "n/a"),
+		status.lastReceiveAt and string.format("%.1fs ago", clock() - status.lastReceiveAt) or "never",
+		status.lastHelloAt and string.format("%.1fs ago", clock() - status.lastHelloAt) or "never",
+		status.lastSyncAt > 0 and Util.FormatRelative(status.lastSyncAt - Util.Now()) or "never")
+	ns.Print("  counters: sent %d, recv %d, applied %d, stale %d, rejected %d, dropped %d, rate-limited %d",
+		stats.sent, stats.received, stats.applied, stats.stale, stats.rejected, stats.dropped, stats.rateLimited)
+	ns.Print("  lockdown (InChatMessagingLockdown): %s | AreOutgoing…Restricted flag (ignored for sending): %s",
+		tostring(status.lockdown), tostring(status.outgoingFlagRestricted))
+	local peerList = Sync.GetPeers()
+	if #peerList == 0 then
+		ns.Print("  peers seen: none")
+	else
+		local names = {}
+		for _, peer in ipairs(peerList) do
+			names[#names + 1] = peer.name
+		end
+		ns.Print("  peers seen: %s", table.concat(names, ", "))
+	end
+	if #Sync.rejections == 0 then
+		ns.Print("  rejections: none")
+	else
+		ns.Print("  recent rejections:")
+		for _, line in ipairs(Sync.rejections) do
+			ns.Print("    %s", line)
+		end
+	end
+	if #recentTraffic == 0 then
+		ns.Print("  recent traffic: none")
+	else
+		ns.Print("  recent traffic:")
+		for _, item in ipairs(recentTraffic) do
+			ns.Print("    %s %s%s", item.kind, item.sender and (item.sender .. " ") or "", item.detail or "")
+		end
+	end
 end
 
 -- Manual "Sync now": refresh the roster and announce our digests.
@@ -675,7 +854,7 @@ function Sync.SyncNow()
 	end
 	lastManualAt = now
 	Roster.Request()
-	local ok, reason = Sync.SendHello()
+	local ok, reason = Sync.SendHello(true)
 	if not ok then
 		return false, ns.SafeText(reason)
 	end
@@ -685,9 +864,19 @@ end
 local function scheduleHello()
 	after(HELLO_INTERVAL, function()
 		if Sync.IsEnabled() and IsInGuild and IsInGuild() then
-			Sync.SendHello()
+			Sync.SendHello(true)
 		end
 		scheduleHello()
+	end)
+end
+
+-- Login and zoning back into the world: refresh the roster and compare digests with peers.
+local function scheduleWorldHello(delay)
+	after(delay, function()
+		Roster.Request()
+		if Sync.IsEnabled() and IsInGuild and IsInGuild() then
+			Sync.SendHello(false)
+		end
 	end)
 end
 
@@ -697,14 +886,17 @@ function Sync.Start()
 	end
 	started = true
 	Roster.Subscribe(flushDeferred)
-	after(8 + math.random() * 6, function()
-		Roster.Request()
-		if Sync.IsEnabled() and IsInGuild and IsInGuild() then
-			Sync.SendHello()
-		end
-	end)
+	scheduleWorldHello(8 + math.random() * 6)
 	scheduleHello()
 end
+
+ns.On("PLAYER_ENTERING_WORLD", function()
+	if not started then
+		return
+	end
+	-- Throttled by HELLO_MIN_GAP inside SendHello so login (LOGIN + ENTERING_WORLD) is one HELLO.
+	scheduleWorldHello(2 + math.random() * 3)
+end)
 
 -- Test support: forget runtime state.
 function Sync.ResetForTests()
@@ -712,6 +904,8 @@ function Sync.ResetForTests()
 	assembler = Protocol.NewAssembler()
 	sentIds, sentOrder, seenIds, seenOrder = {}, {}, {}, {}
 	seenVersions, lastInventorySeen, lastDataHeard, buckets, deferred, peers = {}, {}, {}, {}, {}, {}
+	lastManualAt, lastHelloAt, lastSendAt, lastSendResult, lastReceiveAt = nil, nil, nil, nil, nil
+	recentTraffic = {}
 	for key in pairs(stats) do
 		stats[key] = 0
 	end
@@ -722,6 +916,14 @@ ns.On("CHAT_MSG_ADDON", function(_, prefix, text, channel, sender)
 	Sync.HandleAddonMessage(prefix, text, channel, sender)
 end)
 
+-- Register as early as possible so peers logging in at the same moment can deliver to us.
+ns.On("ADDON_LOADED", function(_, name)
+	if name == ns.ADDON then
+		ensurePrefix()
+	end
+end)
+
 ns.On("PLAYER_LOGIN", function()
+	ensurePrefix()
 	Sync.Start()
 end)

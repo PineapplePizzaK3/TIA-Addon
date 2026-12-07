@@ -14,8 +14,11 @@ end)
 
 T.test("Util: names, text cleaning, dates", function()
 	local Util = officerClient().ns.Util
-	T.eq(Util.NormalizeName("  Bob   Smith-Realm "), "bob smith", "normalize")
+	T.eq(Util.NormalizeName("  Bob   Smith "), "bob smith", "normalize spaces")
+	T.eq(Util.NormalizeName("Coreander-Shoeberry"), "coreander shoeberry", "Forever hyphen surname")
+	T.eq(Util.NormalizeName("Coreander-Shoeberry-70"), "coreander shoeberry", "trailing numeric realm id")
 	T.ok(Util.SameCharacter("Bob Smith", "bob smith"), "case")
+	T.ok(Util.SameCharacter("Coreander Shoeberry", "Coreander-Shoeberry"), "space vs hyphen")
 	T.ok(Util.SameCharacter("Bob", "Bob Smith"), "sender without surname")
 	T.falsy(Util.SameCharacter("Bob Jones", "Bob Smith"), "different surname")
 	T.falsy(Util.SameCharacter("Rob Smith", "Bob Smith"), "different first name")

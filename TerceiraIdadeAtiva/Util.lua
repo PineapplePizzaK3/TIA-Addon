@@ -76,22 +76,44 @@ function Util.CleanText(text, max, allowNewlines)
 	return Util.Truncate(text, max)
 end
 
--- Names carry a surname instead of a realm on Forever. Compare case-insensitively and
--- ignore a "-Realm" suffix in case the client ever adds one back.
+-- Forever identity is first + surname. The live client writes that as "First-Surname"
+-- in folders and chat (surname sits where a realm used to; confirmed in game), while
+-- UnitName* returns the two parts separately and Roster.PlayerName joins them with a
+-- space. CHAT_MSG_ADDON may also append a realm label ("First-Surname-70").
+--
+-- We split on spaces/hyphens/underscores into tokens, drop a trailing realm label when
+-- it matches GetRealmName() or is all digits, then join with spaces. Never treat the
+-- surname itself as a realm (the old "%-%S+$" strip turned "Coreander-Shoeberry" into
+-- "coreander" and broke TrustFor for every peer).
 function Util.NormalizeName(name)
 	if type(name) ~= "string" then
 		return nil
 	end
-	name = strtrim(name):gsub("%-%S+$", ""):gsub("%s+", " ")
-	name = strtrim(name):lower()
-	if name == "" then
+	local tokens = {}
+	for token in strtrim(name):gmatch("[^%s%-_]+") do
+		tokens[#tokens + 1] = token:lower()
+	end
+	if #tokens == 0 then
 		return nil
 	end
-	return name
+	if #tokens >= 3 then
+		local last = tokens[#tokens]
+		local realm = ""
+		if GetRealmName then
+			local ok, value = pcall(GetRealmName)
+			if ok and type(value) == "string" then
+				realm = value
+			end
+		end
+		local realmKey = realm:gsub("[%s%-_]+", ""):lower()
+		if (realmKey ~= "" and last == realmKey) or last:match("^%d+$") then
+			tokens[#tokens] = nil
+		end
+	end
+	return table.concat(tokens, " ")
 end
 
 -- Same character? Equal after normalising, or one side lacks the surname the other has.
--- (How the client formats the sender of an addon message is unverified; see README.)
 function Util.SameCharacter(a, b)
 	local x, y = Util.NormalizeName(a), Util.NormalizeName(b)
 	if not x or not y then

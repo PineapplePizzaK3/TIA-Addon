@@ -122,6 +122,8 @@ ns.On("PLAYER_LOGIN", function()
 		ns.Warn("Client interface %d differs from the tested %d. Please report any errors.", interface, Config.EXPECTED_INTERFACE)
 	end
 
+	-- Sync.ensurePrefix also registers on ADDON_LOADED / send; keep a login attempt here
+	-- so /tia ping works even if Sync has not started yet.
 	if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
 		local result = C_ChatInfo.RegisterAddonMessagePrefix(Config.COMM_PREFIX)
 		ns.state.prefixResult = result

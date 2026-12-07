@@ -300,8 +300,9 @@ local function professionsText(character)
 	local parts = {}
 	for _, record in ipairs(ns.Professions.ForCharacter(character)) do
 		local level = record.maxSkill and ("%d/%d"):format(record.skill, record.maxSkill) or tostring(record.skill)
-		local source = ns.Professions.SourceOf(record) == "detected" and "detected" or "manual"
-		parts[#parts + 1] = ("%s %s (%s%s)"):format(record.profession, level, record.verified and "verified, " or "", source)
+		local origin = ns.Professions.OriginOf(record)
+		local label = origin == "synced" and "synced" or (origin == "detected" and "detected" or "manual")
+		parts[#parts + 1] = ("%s %s (%s%s)"):format(record.profession, level, record.verified and "verified, " or "", label)
 	end
 	if #parts == 0 then
 		return Theme.Muted("None known. Members' own are detected; others add theirs in the Professions tab.")

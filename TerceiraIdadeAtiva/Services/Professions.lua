@@ -72,10 +72,19 @@ end
 
 Professions.SOURCE_DETECTED = "detected"
 Professions.SOURCE_MANUAL = "manual"
+Professions.ORIGIN_SYNCED = "synced"
 
--- "detected" or "manual". Old records have no `source` and were all typed in.
+-- Claimed skill origin on the owner's client: "detected" or "manual".
+-- Old records have no `source` and were all typed in. This is not proof when the
+-- record arrived over sync — use OriginOf for the honest label on this computer.
 function Professions.SourceOf(record)
 	return record and record.source == Professions.SOURCE_DETECTED and Professions.SOURCE_DETECTED or Professions.SOURCE_MANUAL
+end
+
+-- How THIS computer got the numbers: "synced" (from a peer), "detected" (game API
+-- on this character), or "manual". Addon messages are not authentication.
+function Professions.OriginOf(record)
+	return Collections.OriginOf(record)
 end
 
 -- Saves the logged-in character's entry. Editing always clears the verified flag: an
