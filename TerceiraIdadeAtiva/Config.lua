@@ -65,6 +65,11 @@ ns.Config = {
 			description = "Guild events with sign-ups.",
 		},
 		{
+			key = "lfg",
+			label = "LFG",
+			description = "Looking for group: guild members' group posts, interest and invites.",
+		},
+		{
 			key = "announcements",
 			label = "Announcements",
 			phase = 5,
@@ -103,6 +108,23 @@ ns.Config = {
 	-- Header Settings button icon candidates after the Layout.lua header.settingsIcon file
 	-- texture: an atlas used by Blizzard_LFGVanilla_ParentFrame.xml on the Forever branch.
 	SETTINGS_ICON_ATLAS = "OptionsIcon-Brown",
+
+	-- LFG posts (Services/LFG.lua). RECORD_VERSION is the format of the synced post and interest
+	-- records: a client rejects records with a higher version (and says so) instead of guessing.
+	LFG = {
+		RECORD_VERSION = 1,
+		DEFAULT_DURATION_MINUTES = 30,
+		DURATIONS = { 15, 30, 45, 60, 90, 120, 180, 240 },
+		MAX_DURATION_MINUTES = 240,
+		LEVEL_CAP = 60,
+		MAX_SLOTS = 39,
+		NOTE_LENGTH = 80,
+		-- Open posts one character may have at a time (also enforced for received posts).
+		MAX_OPEN_PER_OWNER = 3,
+		CREATE_COOLDOWN_SECONDS = 20,
+		INTEREST_COOLDOWN_SECONDS = 3,
+		PRUNE_SECONDS = 60,
+	},
 
 	PROFESSIONS = {
 		"Alchemy",

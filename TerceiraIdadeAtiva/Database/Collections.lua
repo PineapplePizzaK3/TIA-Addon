@@ -48,6 +48,10 @@ function Collections.MemberMetaId(character)
 	return ("m:%d"):format(Util.Hash(norm(character) or ""))
 end
 
+function Collections.LFGInterestId(postId, character)
+	return ("i:%s:%d"):format(postId, Util.Hash(norm(character) or ""))
+end
+
 function Collections.AllowsGossip(name)
 	return GOSSIP[name] == true
 end
@@ -243,6 +247,67 @@ define({
 	max = 1,
 })
 
+-- LFG records expire (`expired`): an expired record is never stored, relayed or listed, and
+-- PruneExpired removes it without a tombstone. Closing is a status change, not a delete.
+local function lfgExpired(record, now)
+	return type(record.expiresAt) ~= "number" or record.expiresAt <= now
+end
+
+local function openPostsOf(owner, exceptId, now)
+	local count = 0
+	for _, post in ipairs(Collections.List("lfg")) do
+		if post.id ~= exceptId and post.status == "open" and not lfgExpired(post, now) and same(post.owner, owner) then
+			count = count + 1
+		end
+	end
+	return count
+end
+
+define({
+	name = "lfg",
+	container = function(db) return db.lfg.posts end,
+	validate = Validation.LFGPost,
+	expired = lfgExpired,
+	authorize = function(record, ctx)
+		if record.deleted then
+			return false, "LFG posts are closed, not deleted"
+		end
+		if not same(record.owner, ctx.sender) then
+			return false, "not your post"
+		end
+		if ctx.existing and not same(ctx.existing.owner, record.owner) then
+			return false, "post belongs to someone else"
+		end
+		if record.status == "open" and openPostsOf(record.owner, record.id, Util.Now()) >= ns.Config.LFG.MAX_OPEN_PER_OWNER then
+			return false, "too many open posts"
+		end
+		return true
+	end,
+	max = 300,
+})
+define({
+	name = "lfgInterest",
+	container = function(db) return db.lfg.interests end,
+	validate = Validation.LFGInterest,
+	expired = lfgExpired,
+	authorize = function(record, ctx)
+		if record.deleted then
+			return false, "interest is withdrawn, not deleted"
+		end
+		if record.id ~= Collections.LFGInterestId(record.postId, record.character) then
+			return false, "interest id does not match"
+		end
+		if not same(record.character, ctx.sender) then
+			return false, "not your character"
+		end
+		if ctx.existing and not same(ctx.existing.character, record.character) then
+			return false, "record belongs to someone else"
+		end
+		return true
+	end,
+	max = 1500,
+})
+
 function Collections.Names()
 	return order
 end
@@ -366,9 +431,13 @@ function Collections.ApplyRemote(name, raw, sender, trust)
 	if not target then
 		return "rejected", "storage not ready"
 	end
-	local record, reason = def.validate(raw, Util.Now())
+	local now = Util.Now()
+	local record, reason = def.validate(raw, now)
 	if not record then
 		return "rejected", "invalid: " .. tostring(reason)
+	end
+	if def.expired and def.expired(record, now) then
+		return "stale"
 	end
 	local existing = target[record.id]
 	if not Collections.IsNewer(record, existing) then
@@ -398,6 +467,9 @@ end
 function Collections.CanRelay(name, record)
 	local def = defs[name]
 	if not (def and ns.db and type(record) == "table") then
+		return false
+	end
+	if def.expired and def.expired(record, Util.Now()) then
 		return false
 	end
 	if GOSSIP[name] and not record.deleted then
@@ -433,6 +505,9 @@ function Collections.Put(name, fields)
 	local record, reason = def.validate(candidate, now + Validation.LIMITS.clockSkew)
 	if not record then
 		return nil, "Invalid data: " .. tostring(reason)
+	end
+	if def.expired and def.expired(record, now) then
+		return nil, "This has already expired."
 	end
 	local ok, why = def.authorize(record, {
 		sender = me,
@@ -482,6 +557,34 @@ function Collections.PruneTombstones()
 					target[id] = nil
 					removed = removed + 1
 				end
+			end
+		end
+	end
+	return removed
+end
+
+-- Removes expired records of collections that expire (LFG). No tombstones: every client
+-- drops them by itself.
+function Collections.PruneExpired(now)
+	if not ns.db then
+		return 0
+	end
+	now = now or Util.Now()
+	local removed = 0
+	for _, name in ipairs(order) do
+		local def = defs[name]
+		local target = def.expired and container(name)
+		if target then
+			local changed = false
+			for id, record in pairs(target) do
+				if def.expired(record, now) then
+					target[id] = nil
+					removed = removed + 1
+					changed = true
+				end
+			end
+			if changed then
+				notify(name, nil, "expired")
 			end
 		end
 	end

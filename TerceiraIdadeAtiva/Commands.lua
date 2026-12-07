@@ -13,6 +13,7 @@ local HELP = {
 	"/tia resetpos - move the window back to the centre",
 	"/tia alert [test|on|off] - enemy target alert: show a sample, switch on or off, or show its status",
 	"/tia minimap [on|off|reset] - show or hide the minimap button, or put it back at its default place",
+	"/tia lfg [notify on|off] - open the LFG tab, or switch the chat notice about interest in your posts",
 	"/tia version - show addon and data versions",
 }
 
@@ -91,6 +92,22 @@ commands.minimap = function(arg)
 		ns.Print("Use /tia minimap on, off or reset.")
 	else
 		ns.Warn("Unknown option \"%s\". Use /tia minimap on, off or reset.", arg)
+	end
+end
+
+commands.lfg = function(arg)
+	local switch = arg:match("^notify%s+(%S+)$")
+	if switch == "on" or switch == "off" then
+		local ok, reason = ns.LFG.SetNotify(switch == "on")
+		if ok then
+			ns.Print("LFG interest notices %s.", switch == "on" and "|cff55ff55on|r" or "|cffff5555off|r")
+		else
+			ns.Warn("%s", tostring(reason))
+		end
+	elseif arg == "" then
+		ns.MainWindow.OpenTab("lfg")
+	else
+		ns.Warn("Unknown option \"%s\". Use /tia lfg or /tia lfg notify on|off.", arg)
 	end
 end
 

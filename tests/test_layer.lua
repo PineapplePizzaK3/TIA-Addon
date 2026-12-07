@@ -32,7 +32,12 @@ local function addMocks(client, options)
 		if client.instance then return true, "party" end
 		return false, "none"
 	end
-	if options.chat ~= "none" then
+	-- FakeWoW installs ChatFrameUtil by default for LFG; layer tests that want a
+	-- missing or OpenChat-only API must clear or replace that mock here.
+	if options.chat == "none" then
+		env.ChatFrameUtil = nil
+		env.ChatFrame_OpenChat = nil
+	else
 		env.ChatFrameUtil = {
 			OpenChat = function(text) client.opened[#client.opened + 1] = { method = "OpenChat", text = text } end,
 		}

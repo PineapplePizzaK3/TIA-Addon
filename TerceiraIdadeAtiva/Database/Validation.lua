@@ -296,6 +296,129 @@ function Validation.RecruitmentSession(raw, now)
 	end)
 end
 
+-- LFG posts and interest. Both carry `v` (Config.LFG.RECORD_VERSION); a record from a newer
+-- format is refused with a reason that names the version, never half-read.
+Validation.LFG_MODES = { "LFM", "LFG" }
+Validation.LFG_POST_STATES = { "open", "closed" }
+Validation.LFG_INTEREST_STATES = { "active", "withdrawn" }
+Validation.LFG_ROLES = { "Tank", "Healer", "DPS" }
+
+local function lfgVersion(r)
+	local v = integer(r.v, 1, 1000)
+	if not v then
+		return nil, "bad LFG record version"
+	end
+	if v > ns.Config.LFG.RECORD_VERSION then
+		return nil, ("LFG record format v%d is newer than this addon (v%d); update the addon"):format(v, ns.Config.LFG.RECORD_VERSION)
+	end
+	return v
+end
+
+local function maxLifetime()
+	return ns.Config.LFG.MAX_DURATION_MINUTES * 60
+end
+
+function Validation.LFGPost(raw, now)
+	local clean, reason = common(raw, now)
+	if not clean then
+		return nil, reason
+	end
+	return finish(clean, raw, function(c, r)
+		local v, why = lfgVersion(r)
+		if not v then
+			return false, why
+		end
+		local cfg = ns.Config.LFG
+		c.v = v
+		c.owner = text(r.owner, Validation.LIMITS.name)
+		c.mode = r.mode
+		c.category = r.category
+		c.activity = r.activity
+		c.note = text(r.note or "", cfg.NOTE_LENGTH)
+		c.roles = r.roles
+		c.minLevel = integer(r.minLevel, 1, 100)
+		c.maxLevel = integer(r.maxLevel, 1, 100)
+		c.slots = integer(r.slots, 1, cfg.MAX_SLOTS)
+		c.createdAt = integer(r.createdAt, 1, 4102444800)
+		c.expiresAt = integer(r.expiresAt, 1, 4102444800)
+		c.status = r.status
+		if not (c.owner and c.owner ~= "") then
+			return false, "missing owner"
+		end
+		if not oneOf(Validation.LFG_MODES, c.mode) then
+			return false, "bad mode"
+		end
+		if not oneOf(ns.Activities.CATEGORIES, c.category) then
+			return false, "bad category"
+		end
+		-- An activity key this version does not know (a newer list) is kept and shown as unknown.
+		if not (type(c.activity) == "string" and c.activity:match("^[%w_]+$") and #c.activity <= 32) then
+			return false, "bad activity"
+		end
+		local known = ns.Activities.Get(c.activity)
+		if known and known.category ~= c.category then
+			return false, "activity does not match its category"
+		end
+		if type(c.roles) ~= "string" or c.roles == "" or #c.roles > 3 or c.roles:find("[^THD]") then
+			return false, "bad roles"
+		end
+		if not (c.minLevel and c.maxLevel and c.minLevel <= c.maxLevel) then
+			return false, "bad level range"
+		end
+		if not (c.slots and c.createdAt and c.expiresAt) then
+			return false, "bad slots or time"
+		end
+		if c.expiresAt <= c.createdAt or c.expiresAt - c.createdAt > maxLifetime() then
+			return false, "bad expiry"
+		end
+		if c.createdAt > c.updatedAt + Validation.LIMITS.clockSkew then
+			return false, "created after its last update"
+		end
+		if not oneOf(Validation.LFG_POST_STATES, c.status) then
+			return false, "bad status"
+		end
+		return true
+	end)
+end
+
+function Validation.LFGInterest(raw, now)
+	local clean, reason = common(raw, now)
+	if not clean then
+		return nil, reason
+	end
+	return finish(clean, raw, function(c, r)
+		local v, why = lfgVersion(r)
+		if not v then
+			return false, why
+		end
+		c.v = v
+		c.postId = r.postId
+		c.character = text(r.character, Validation.LIMITS.name)
+		c.role = r.role
+		c.status = r.status
+		c.expiresAt = integer(r.expiresAt, 1, 4102444800)
+		-- Self-reported by the member's own client; the post owner prefers the guild roster.
+		c.level = integer(r.level or 0, 0, 100)
+		c.classFile = type(r.classFile) == "string" and r.classFile:match("^%u+$") and #r.classFile <= 16 and r.classFile or ""
+		if not Validation.IsValidId(c.postId) or not (c.character and c.character ~= "") then
+			return false, "bad post or character"
+		end
+		if not oneOf(Validation.LFG_ROLES, c.role) then
+			return false, "bad role"
+		end
+		if not oneOf(Validation.LFG_INTEREST_STATES, c.status) then
+			return false, "bad status"
+		end
+		if not (c.expiresAt and c.level) then
+			return false, "bad expiry or level"
+		end
+		if c.expiresAt > c.updatedAt + maxLifetime() + Validation.LIMITS.clockSkew then
+			return false, "expiry too far ahead"
+		end
+		return true
+	end)
+end
+
 -- Highest rank index (0 = guild master) that counts as officer. Only the guild master
 -- may set it.
 function Validation.GuildSettings(raw, now)

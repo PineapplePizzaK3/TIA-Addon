@@ -23,13 +23,22 @@
 - **No schema bump** (still schema 2). Upgrade and reload keep SavedVariables; migration 1→2 still preserves professions and member extras.
 - New offline suite `tests/test_gossip.lua`. `lua5.1 tests/run.lua` and `luacheck` clean. In-game checklist: README section 12.7 E.
 
+## Unreleased (LFG tab)
+
+- **New LFG tab** for guild members: LFM/LFG posts with activity (local Classic Era dungeon and raid list in `Data/Activities.lua`, plus Quest and Other), roles, level range, spots, a short note and a duration (default 30 minutes, configurable). Posts expire by themselves; the owner can close them.
+- List of active guild posts with Show (activity or category), Role and **Fits my level** filters, built with the shared dropdowns and flat black style; long text is cut with "..." and shown in full in tooltips.
+- **I'm interested** syncs an interest record to the owner, who sees name, class, level (from the roster; self-reported values marked) and role, and gets one local chat notice (`/tia lfg notify off`). The owner invites with a click (`C_PartyInfo.InviteUnit` through `pcall`) or opens a prepared whisper in the chat box (`ChatFrameUtil.SendTellWithMessage`); nothing is ever sent automatically.
+- Uses the existing guild sync: roster check, owner-only edits, record version `v`, a 3 open posts cap and cooldowns, expired records pruned and never relayed. New saved tables `lfg` and `settings.lfg`; no schema bump.
+- `/tia lfg`, `/tia lfg notify on|off`; `/tia diag` prints the invite and whisper API state.
+- 20 new offline tests (202 in total); luacheck clean. Not tested in game: see README section 18.
+
 ## Unreleased (black flat style, Settings gear, professions detection)
 
 - **Squared flat black style.** Square corners, 1 pixel borders (`style.borderSize`), a plain flat backdrop and a black palette with one muted gold accent for every frame; no Blizzard decorative textures. Clear idle, hover, selected and disabled states. All of it comes from the tokens in `UI/Layout.lua`, validated in `UI/LayoutEngine.lua`.
 - **Minimap button** is a square with a black icon (`minimap.iconColor`, `iconDesaturate`) on a light background and grey border; the round mask is gone.
 - **Nothing exceeds the window.** `Layout.Plan` clamps blocks to the page, controls are limited to the narrowest panel, tab widths are fitted to the window, titles and names are single line and cut with "..." (full text in a tooltip), dropdown lists stay inside the window (`Dropdown.Fit`), the alert is clamped to the screen and shrinks its font. Fixed the Overview events panel crossing the right edge and the Professions form overflowing its panel.
 - **Overview:** the Quick links panel and its tokens are removed; a Notices panel replaces it.
-- **Settings is no longer a tab.** A gear button left of the X in the header opens the Settings page; a second click or any tab goes back. The gear uses a texture file (`header.settingsIcon`), then an atlas, then a drawn gear. `/tia settings`, the minimap right-click and the compartment open the same page. Seven tabs remain.
+- **Settings is no longer a tab.** A gear button left of the X in the header opens the Settings page; a second click or any tab goes back. The gear uses a texture file (`header.settingsIcon`), then an atlas, then a drawn gear. `/tia settings`, the minimap right-click and the compartment open the same page. Seven tabs remain (eight with the LFG tab).
 - **Professions are detected automatically** from `GetProfessions`/`GetProfessionInfo` (then `C_SkillInfo`), all through `pcall`, on login, entering the world, `SKILL_LINES_CHANGED` and `TRADE_SKILL_LIST_UPDATE`. Records gain optional `maxSkill` and `source` fields (no schema bump; old records read as manual). The tab labels "Detectado automaticamente" or "Manual"; manual entry stays as a fallback and for speciality and services. Nothing is deleted automatically. A **Detect now** button re-reads the client.
 - `/tia diag` prints the Settings icon source and the profession API state.
 - 34 new offline tests (182 in total); luacheck clean. Not tested in game: see README section 16.

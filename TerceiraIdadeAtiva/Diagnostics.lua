@@ -81,6 +81,19 @@ local function professionApiSummary()
 	)
 end
 
+local function lfgApiSummary()
+	local function present(ok)
+		return ok and "present" or "missing"
+	end
+	local util = type(ChatFrameUtil) == "table" and ChatFrameUtil or {}
+	return ("C_PartyInfo.InviteUnit %s, C_PartyInfo.CanInvite %s, ChatFrameUtil.SendTellWithMessage %s, ChatFrame_OpenChat %s"):format(
+		present(type(C_PartyInfo) == "table" and type(C_PartyInfo.InviteUnit) == "function"),
+		present(type(C_PartyInfo) == "table" and type(C_PartyInfo.CanInvite) == "function"),
+		present(type(util.SendTellWithMessage) == "function"),
+		present(type(ChatFrame_OpenChat) == "function")
+	)
+end
+
 local function professionDetectionSummary()
 	local state, reason, source = ns.Professions.DetectionState()
 	if state == "ok" then
@@ -119,6 +132,7 @@ function Diagnostics.Run()
 		{ "Settings button icon", settingsIconSummary() },
 		{ "Profession APIs", professionApiSummary() },
 		{ "Profession detection", professionDetectionSummary() },
+		{ "LFG invite and whisper APIs", lfgApiSummary() },
 		{ "Minimap frame", ("%s, GetCursorPosition %s"):format(type(Minimap) == "table" and "present" or "missing", type(GetCursorPosition) == "function" and "present" or "missing") },
 		{ "C_PvP.GetZonePVPInfo", probe("C_PvP.GetZonePVPInfo") },
 		{ "UnitIsPVPSanctuary", probe("UnitIsPVPSanctuary", "player") },
