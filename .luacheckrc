@@ -36,6 +36,7 @@ read_globals = {
 	"GetChannelList",
 	"GetChannelName",
 	"GetGuildRosterInfo",
+	"GetRealmName",
 	"GetServerTime",
 	"GuildControlGetNumRanks",
 	"GuildControlGetRankName",

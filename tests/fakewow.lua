@@ -269,6 +269,10 @@ function World:SenderName(sender)
 	if self.senderFormat == "first" then
 		return sender.character:match("^(%S+)")
 	end
+	-- Forever chat/folders use First-Surname (hyphen where a realm used to sit).
+	if self.senderFormat == "hyphen" then
+		return (sender.character:gsub("%s+", "-"))
+	end
 	return sender.character
 end
 
@@ -312,6 +316,9 @@ function World:NewClient(options)
 		noOfficerApi = options.noOfficerApi,
 		channels = options.channels or { { 1, "General" }, { 5, "TIA Recruit" } },
 		restricted = options.restricted or false,
+		-- Forever keeps AreOutgoingAddonChatMessagesRestricted true in open world; only
+		-- InChatMessagingLockdown (client.restricted) must block the pre-send gate.
+		outgoingFlagRestricted = options.outgoingFlagRestricted,
 		units = {},
 		sounds = {},
 		refusedChannels = {},
@@ -400,6 +407,8 @@ function Client:_buildEnvironment(options)
 	env.geterrorhandler = function() return function(err) client.errors = (client.errors or 0) + 1; client.lastError = err end end
 	env.InCombatLockdown = function() return false end
 	env.GetBuildInfo = function() return "1.60.1", "71091", "Nov 20 2026", 16001 end
+	-- Forever: realm label is empty / unused for identity (folder id may still appear on wire).
+	env.GetRealmName = function() return client.realmName or "" end
 	env.GetTime = function() return world.now end
 	env.time = function(t) if t then return os.time(t) end return world:Epoch() end
 	env.GetServerTime = function() return world:Epoch() end
@@ -596,7 +605,13 @@ function Client:_buildEnvironment(options)
 		RegisterAddonMessagePrefix = function(prefix) client.prefixes[prefix] = true; return 0 end,
 		IsAddonMessagePrefixRegistered = function(prefix) return client.prefixes[prefix] == true end,
 		InChatMessagingLockdown = function() return client.restricted end,
-		AreOutgoingAddonChatMessagesRestricted = function() return client.restricted end,
+		AreOutgoingAddonChatMessagesRestricted = function()
+			if client.outgoingFlagRestricted ~= nil then
+				return client.outgoingFlagRestricted
+			end
+			-- Default Forever-like: flag is sticky-true even when sends succeed.
+			return true
+		end,
 		SendAddonMessage = function(prefix, text, channel)
 			if client.restricted then return ENUM_SEND.AddOnMessageLockdown end
 			if not client.prefixes[prefix] then return ENUM_SEND.InvalidPrefix end

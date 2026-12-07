@@ -15,7 +15,7 @@ ns.AdministrationTab = Tab
 local STATE_TEXT = {
 	idle = "|cff55cc66Ready|r",
 	queued = "|cffffb347Sending...|r",
-	restricted = "|cffffb347Paused: the game blocks addon messages right now (combat or instance)|r",
+	restricted = "|cffffb347Paused: InChatMessagingLockdown (real lockdown)|r",
 	off = "|cffff5555Switched off on this computer|r",
 	noguild = "Not in a guild",
 }

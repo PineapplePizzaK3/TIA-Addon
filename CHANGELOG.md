@@ -1,5 +1,13 @@
 # Terceira Idade Ativa - Guild Hub
 
+## Unreleased (guild sync fix: Forever restricted flag + name matching)
+
+- **Root cause of "nothing syncs" on main:** `Sync.IsRestricted()` treated `C_ChatInfo.AreOutgoingAddonChatMessagesRestricted()` as a hard block. On Forever that flag stays **true in the open world** while `SendAddonMessage` still returns Success (KingsGambit self-check). The send queue never transmitted. Fix: gate only on `InChatMessagingLockdown`; trust the send result for real lockdowns.
+- **Forever name matching:** `Util.NormalizeName` no longer strips the last `-Segment` as a realm (that deleted surnames like `Coreander-Shoeberry`). Hyphens/spaces/underscores become tokens; a trailing numeric/realm label is dropped when present.
+- **Diagnostics:** `/tia sync status` and `/tia sync debug [on|off]` log prefix registration, last send/recv, peers, rejections and traffic.
+- Prefix registered on `ADDON_LOADED` as well as login; `InvalidPrefix` re-registers and retries. Channel compare accepts any letter-case of `GUILD`.
+- New suite `tests/test_sync_transport.lua`.
+
 ## Unreleased (guild data sync: gossip + honest origin)
 
 - **Member-owned gossip:** professions, member extras and live event registrations already stored on a peer are retransmitted when the owner is offline (rate-limited INV/REQ/DATA). Officer-only data still needs an officer online. Tombstones are not gossiped by random members.

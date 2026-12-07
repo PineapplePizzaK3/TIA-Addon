@@ -81,7 +81,7 @@ end
 local SYNC_LOOK = {
 	idle = { "ok", "Sync: ready", "Shares guild data with members who are online and have the addon." },
 	queued = { "warning", "Sync: sending", "Messages are waiting to be sent." },
-	restricted = { "warning", "Sync: paused", "The game blocks addon messages in combat or instances. Sync resumes afterwards." },
+	restricted = { "warning", "Sync: paused", "InChatMessagingLockdown is active. Sync resumes when the game allows addon messages again. (The AreOutgoing…Restricted flag alone does not pause sync.)" },
 	off = { "inactive", "Sync: off", "Sync is switched off on this computer. An officer can turn it on in Administration." },
 	noguild = { "inactive", "Sync: no guild", "Join the guild to share data." },
 }

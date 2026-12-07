@@ -8,6 +8,8 @@ local HELP = {
 	"/tia diag - print client and API diagnostics",
 	"/tia ping - test guild addon messages (sends one message)",
 	"/tia sync - ask online members to compare guild data now",
+	"/tia sync status - prefix, last send/recv, peers, rejections",
+	"/tia sync debug [on|off] - log every sync send/recv/reject in chat",
 	"/tia resetpos - move the window back to the centre",
 	"/tia alert [test|on|off] - enemy target alert: show a sample, switch on or off, or show its status",
 	"/tia minimap [on|off|reset] - show or hide the minimap button, or put it back at its default place",
@@ -98,7 +100,30 @@ end
 commands.ping = function()
 	ns.Diagnostics.Ping()
 end
-commands.sync = function()
+commands.sync = function(arg)
+	arg = strtrim(arg or "")
+	if arg == "status" then
+		ns.Sync.PrintStatus()
+		return
+	end
+	if arg == "debug" or arg == "debug on" or arg == "debug off" then
+		local mode = arg:match("^debug%s*(.*)$") or ""
+		local enabled
+		if mode == "on" then
+			enabled = true
+		elseif mode == "off" then
+			enabled = false
+		else
+			enabled = not ns.Sync.IsDebug()
+		end
+		ns.Sync.SetDebug(enabled)
+		ns.Print("Sync debug %s.", enabled and "|cff55ff55on|r" or "|cffff5555off|r")
+		return
+	end
+	if arg ~= "" then
+		ns.Warn("Unknown sync option \"%s\". Use /tia sync, /tia sync status or /tia sync debug.", arg)
+		return
+	end
 	local ok, reason = ns.Sync.SyncNow()
 	if ok then
 		ns.Print("Sync request sent. Only members who are online can answer.")
