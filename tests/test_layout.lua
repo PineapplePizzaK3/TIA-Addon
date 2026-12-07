@@ -99,6 +99,13 @@ local EXPECTED = {
 		{ "list", 0, 54, 450, 344 },
 		{ "details", 458, 54, nil, nil },
 	},
+	lfg = {
+		heights = { filters = 24, list = 304 },
+		start = 44,
+		{ "filters", 0, 54, nil, 24 },
+		{ "list", 0, 86, 450, 304 },
+		{ "details", 458, 86, nil, nil },
+	},
 	announcements = {
 		heights = { list = 304 },
 		start = 44,
@@ -151,7 +158,7 @@ T.test("layout: list heights used above match the real widgets", function()
 	local client = join()
 	local ns = client.ns
 	client:Slash("")
-	for _, key in ipairs({ "members", "professions", "events", "announcements" }) do
+	for _, key in ipairs({ "members", "professions", "events", "lfg", "announcements" }) do
 		ns.Navigation.Show(key)
 		local page = ns.Navigation.GetPage(key)
 		T.eq(page.List:GetHeight(), EXPECTED[key].heights.list, key .. " list height")
@@ -199,7 +206,7 @@ T.test("layout: invalid values fall back to defaults and are reported once", fun
 	T.eq(ns.Theme.fonts.large, "GameFontNormalLarge", "font default")
 	T.eq(ns.Theme.spacing.tabHeight, 26, "spacing default")
 	T.eq(ns.Layout.settings.header.logoText, "TIA", "escape codes refused")
-	T.eq(tabKeys(ns), "members,professions,events,announcements,recruitment,administration,overview", "unknown tab dropped, missing one appended")
+	T.eq(tabKeys(ns), "members,professions,events,lfg,announcements,recruitment,administration,overview", "unknown tab dropped, missing one appended")
 	T.eq(#ns.Layout.problems, 8, "every problem counted")
 	T.contains(client:ChatText(), "8 setting(s) were invalid", "reported in chat")
 	client:Slash("")
@@ -215,7 +222,7 @@ T.test("layout: tab order, labels and hiding drive the tab bar", function()
 		}
 	end)
 	local ns = client.ns
-	T.eq(tabKeys(ns), "events,overview,members,announcements,recruitment,administration", "order and hiding")
+	T.eq(tabKeys(ns), "events,overview,members,lfg,announcements,recruitment,administration", "order and hiding")
 	T.eq(ns.Layout.Tabs()[1].label, "Eventos", "label from the settings")
 	client:Slash("")
 	T.eq(ns.Navigation.GetSelected(), "events", "first visible tab opens first")

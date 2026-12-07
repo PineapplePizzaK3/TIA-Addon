@@ -15,6 +15,7 @@
 Config.lua
 Util.lua
 Core.lua
+Data\Activities.lua
 Database\Defaults.lua
 Database\Migrations.lua
 Database\Storage.lua
@@ -27,6 +28,7 @@ Communication\Protocol.lua
 Communication\Sync.lua
 Services\Announcements.lua
 Services\Events.lua
+Services\LFG.lua
 Services\Professions.lua
 Services\Members.lua
 Services\GuildSettings.lua
@@ -47,6 +49,7 @@ Modules\Dashboard.lua
 Modules\Members.lua
 Modules\Professions.lua
 Modules\Events.lua
+Modules\LFG.lua
 Modules\Announcements.lua
 Modules\Recruitment.lua
 Modules\Administration.lua

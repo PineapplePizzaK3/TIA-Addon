@@ -30,6 +30,12 @@ function Defaults.Get()
 				hide = false,
 				angle = (ns.Layout and ns.Layout.settings.minimap.defaultAngle) or 225,
 			},
+			-- LFG tab (Services/LFG.lua). Local to this computer, never synced: how long a new post
+			-- lasts by default, and whether a chat line tells you about new interest in your posts.
+			lfg = {
+				durationMinutes = 30,
+				notify = true,
+			},
 			window = {
 				point = "CENTER",
 				relativePoint = "CENTER",
@@ -49,6 +55,14 @@ function Defaults.Get()
 		registrations = {},
 		professions = {},
 		memberMeta = {},
+
+		-- Synced LFG collections. Records expire within hours and are pruned without tombstones.
+		-- Storage's default merge creates both tables in older schema 2 data, so no migration is
+		-- needed, and an addon version without LFG leaves them alone.
+		lfg = {
+			posts = {},
+			interests = {},
+		},
 
 		-- Synced collections that hold exactly one record, keyed "main".
 		shared = {

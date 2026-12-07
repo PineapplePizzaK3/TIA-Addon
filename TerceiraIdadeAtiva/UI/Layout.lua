@@ -166,6 +166,7 @@ ns.LayoutSettings = {
 		{ key = "members", label = "Members", visible = true },
 		{ key = "professions", label = "Professions", visible = true },
 		{ key = "events", label = "Events", visible = true },
+		{ key = "lfg", label = "LFG", visible = true },
 		{ key = "announcements", label = "Announcements", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
@@ -205,6 +206,15 @@ ns.LayoutSettings = {
 			blocks = {
 				{ key = "list", visible = true, column = "left", gap = 10, height = "auto", width = 0 },
 				{ key = "details", visible = true, column = "right", gap = 10, height = "fill", width = 0 },
+			},
+		},
+		lfg = {
+			leftWidth = 450,
+			columnGap = 8,
+			blocks = {
+				{ key = "filters", visible = true, column = "full", gap = 10, height = "auto", width = 0 },
+				{ key = "list", visible = true, column = "left", gap = 8, height = "auto", width = 0 },
+				{ key = "details", visible = true, column = "right", gap = 8, height = "fill", width = 0 },
 			},
 		},
 		announcements = {

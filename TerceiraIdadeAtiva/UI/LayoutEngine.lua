@@ -129,6 +129,7 @@ Layout.DEFAULTS = {
 		{ key = "members", label = "Members", visible = true },
 		{ key = "professions", label = "Professions", visible = true },
 		{ key = "events", label = "Events", visible = true },
+		{ key = "lfg", label = "LFG", visible = true },
 		{ key = "announcements", label = "Announcements", visible = true },
 		{ key = "recruitment", label = "Recruitment", visible = true },
 		{ key = "administration", label = "Administration", visible = true },
@@ -153,6 +154,11 @@ Layout.DEFAULTS = {
 		events = panels(450, {
 			block("list", "left", 10),
 			block("details", "right", 10, "fill"),
+		}),
+		lfg = panels(450, {
+			block("filters", "full", 10),
+			block("list", "left", 8),
+			block("details", "right", 8, "fill"),
 		}),
 		announcements = panels(450, {
 			block("list", "left", 10),

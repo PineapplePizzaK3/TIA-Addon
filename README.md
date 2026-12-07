@@ -99,18 +99,20 @@ TIA-Addon/                       repository root
     TerceiraIdadeAtiva.toc
     Config.lua  Util.lua  Core.lua  Commands.lua  Diagnostics.lua
     GuildInfo.lua  Roster.lua  Permissions.lua
+    Data/
+      Activities.lua             local Classic Era dungeon and raid list for the LFG tab
     Database/
       Defaults.lua  Storage.lua  Migrations.lua  Validation.lua  Collections.lua
     Communication/
       Protocol.lua  Sync.lua
     Services/                    data logic without any UI
       Announcements.lua  Events.lua  Professions.lua  Members.lua  GuildSettings.lua  Recruitment.lua
-      TargetAlert.lua  MinimapIcon.lua
+      TargetAlert.lua  MinimapIcon.lua  LFG.lua
     UI/
       Theme.lua  Components.lua  Forms.lua  Dropdown.lua  Navigation.lua  Header.lua  MainWindow.lua  RecruitPrompt.lua
       TargetAlertFrame.lua  MinimapButton.lua
     Modules/                     one tab each
-      Dashboard.lua  Members.lua  Professions.lua  Events.lua
+      Dashboard.lua  Members.lua  Professions.lua  Events.lua  LFG.lua
       Announcements.lua  Recruitment.lua  Administration.lua  Settings.lua
 ```
 
@@ -820,3 +822,80 @@ Run `/console scriptErrors 1` first and copy any error text exactly.
 ### 16.7 Offline checks run
 
 `lua5.1 tests/run.lua` (182 tests) and `luacheck TerceiraIdadeAtiva tests` are clean. New suites: `tests/test_bounds.lua` (block containment for the default and extreme settings, control width, tab fit, header buttons, truncation, `Dropdown.Fit`, the alert on a small screen, the gear icon fallbacks, the Settings toggle, Quick links gone, flat style tokens, minimap icon tokens, diagnostics) and `tests/test_professions.lua` (both APIs, failing and missing APIs, ids and names, change-only writes, no auto-delete, old records, sync of the new fields, the tab labels and locked field, Detect now, an unknown event). The fake client mocks the profession APIs with the signatures above; it proves the addon logic, not what Forever returns. There is no UI simulator in this repository; the **TIA Guild Hub UI Editor** canvas lives outside it and does not know the `style`, `header.settingsIcon`, `notice` and minimap icon tokens, so a `Layout.lua` it exports will drop them.
+
+## 17. LFG tab (guild group finder)
+
+A tab where guild members post "looking for more" (LFM: I have a group, I need these roles) or "looking for group" (LFG: I can play these roles), and other members answer with **I'm interested**. It runs on the existing guild sync (`Communication/Sync.lua`, prefix `TIAGH`, `GUILD` channel only); it does not depend on the gossip sync PR.
+
+### 17.1 What it does
+
+- **Post:** mode (LFM/LFG), activity (category Dungeon, Raid, Quest or Other, then a dungeon or raid from `Data/Activities.lua`), roles (Tank, Healer, DPS), level range, spots (1 to 39), a short note (80 characters) and a duration (15 minutes to 4 hours, default 30; the last choice is remembered in `settings.lfg.durationMinutes`). Picking a dungeon or raid fills in its suggested level range and spots.
+- **Expiry:** a post disappears by itself at its expiry time on every client, with no message needed. Expired posts and interests are deleted from saved data every minute and on login, are never relayed, and a late copy of an expired post is dropped. The owner can also **Close post** (a status change that syncs).
+- **List:** active guild posts, with filters for activity or category (Show), role (Role) and **Fits my level** (your `UnitLevel` inside the post's range). Your own open posts are always listed. Owners not online are marked "(offline)", owners missing from the roster "(not in roster)". Long text ends in "..." and the row tooltip shows everything.
+- **I'm interested:** pick the role you would play (LFM posts only offer the roles the post wants) and click. This saves an interest record that syncs to the guild; the owner sees it in the **Interested** list and gets one local chat line ("X is interested in your post ..."; `/tia lfg notify off` turns it off). **Withdraw** takes it back. Interests expire with the post.
+- **Owner actions, on click only:** select an interested member, then **Invite** (calls `C_PartyInfo.InviteUnit`, or an `InviteUnit` global if that is all the client has, after `C_PartyInfo.CanInvite`, all through `pcall`) or **Whisper** (opens the chat box with `/w Name` and a prepared Portuguese text; **you press Enter**). Members get a **Whisper owner** button the same way. The addon never calls `SendChatMessage`.
+- `/tia lfg` opens the tab; `/tia lfg notify on|off`. `/tia diag` prints which invite and whisper functions the client has.
+
+### 17.2 Trust and where data comes from
+
+Addon messages are not authentication. What the addon enforces, for local edits and received records alike (`Database/Collections.lua`):
+
+- the sender must be in your guild roster (existing sync rule);
+- a post must be owned by its sender, and only its owner can change or close it; an interest must be in its sender's own name;
+- at most 3 open posts per owner, a 20 second cooldown between posts and 3 seconds between interest clicks; the sync's per-sender rate limit applies on top;
+- records carry a format version `v` (currently 1); a record from a newer addon version is refused with "update the addon";
+- values are whitelisted and bounded (`Database/Validation.lua`: `LFGPost`, `LFGInterest`).
+
+On screen, **class, level and online state come from your guild roster** (game data). If the roster has no entry, the level and class the member's addon reported are shown with a `*` ("self-reported"). Activity, roles, levels, spots and note are typed by the poster and labelled as such. The dungeon and raid list and their level ranges are local suggestions (Classic Era values), not read from the game.
+
+### 17.3 Storage
+
+New tables `lfg.posts`, `lfg.interests` and `settings.lfg` are added by the normal default merge. **No schema bump** (still 2); an older addon version ignores the new tables. Tested with a schema 2 file that has no LFG keys.
+
+### 17.4 API evidence and what is not verified
+
+Checked against the Forever 1.60.1 interface sources (Gethe/wow-ui-source and Ketho/BlizzardInterfaceResources, `forever` branches):
+
+| API | Evidence | Use |
+| --- | --- | --- |
+| `C_PartyInfo.InviteUnit(name)`, `C_PartyInfo.CanInvite()` | listed in the Forever API docs | Invite button |
+| global `InviteUnit` | not in the Forever global API list | fallback only, if present |
+| `ChatFrameUtil.SendTellWithMessage(name, text)` | Forever FrameXML; opens the chat box with the text, does not send | Whisper buttons |
+| `ChatFrame_OpenChat` | Forever deprecated chat shims | fallback |
+| `C_ChatInfo.SendAddonMessage` | already used by the sync | posts and interests |
+
+Not verified in game:
+
+- Whether `C_PartyInfo.InviteUnit` accepts Forever's "First Surname" names (with a space), and whether it needs a hardware click (it is only called from a click, so it should be fine).
+- Whether `/w First Surname text` targets the right character, and how `SendTellWithMessage` behaves with such names.
+- Whether `C_PartyInfo.CanInvite` answers correctly when you are in a group but not the leader.
+- Whether the dungeon and raid list and level ranges match Forever's content and level cap (60 assumed).
+- Real addon-message throttling with many posts; the per-sender limits are guesses.
+- Rendering: truncation and fit of the list, detail panel and editor at your UI scale.
+- `UnitLevel("player")` and `UnitClass` values used in the interest record.
+
+### 17.5 Limits
+
+- Only the owner relays their posts and interests are relayed only by the interested member, so a post is seen only by members online at the same time as its owner (or who log in while the owner is still online).
+- A closed or expired post cannot be reopened; post again.
+- Interest is a signal, not a reservation: the owner still invites.
+
+### 17.6 In-game test checklist (LFG)
+
+Run `/console scriptErrors 1` first and copy any error text exactly. Two guild members online with this version are needed for steps 3 to 8.
+
+1. [ ] `/reload`: no Lua error. The **LFG** tab is between Events and Announcements. `/tia lfg` opens it. `/tia diag`: copy the "LFG invite and whisper APIs" line.
+2. [ ] **New post**: choose Dungeon, The Deadmines (levels 17 to 26 and 4 spots appear), Tank and Healer, a note, 15 min, **Post**. The detail shows the post with "expires in" counting down.
+3. [ ] The second character sees the post within about a minute, with correct activity, levels, roles, spots, note and owner.
+4. [ ] Filters on the second character: Show (Dungeons, The Deadmines, Raids), Role (DPS hides it), **Fits my level** (try a character outside 17 to 26).
+5. [ ] Second character: select the post, choose a role, **I'm interested**. The owner gets one chat line and sees the name, class, level and role in **Interested**. Check class and level are right.
+6. [ ] Owner: select the member, **Invite**. Report whether the invite arrives and what the feedback says. Repeat while in a group but not leader.
+7. [ ] Owner: **Whisper**: the chat box opens with `/w Name` and the text; nothing is sent until you press Enter. Check the whisper reaches the right character (name with surname). Second character: **Whisper owner** the same way.
+8. [ ] Second character **Withdraw**: gone from the owner's list. Owner **Close post**: gone for both.
+9. [ ] Post again, wait out the 15 minutes: the post disappears on both clients without a click.
+10. [ ] Post 3 times (20 seconds apart); the 4th is refused. A long note and a long name end in "..." with the full text in the tooltip; nothing crosses the panel edges.
+11. [ ] `/reload` while a post is open: it is still there, and the duration you chose is the default.
+
+### 17.7 Offline checks run
+
+`lua5.1 tests/run.lua` (202 tests) and `luacheck .` are clean. New suite `tests/test_lfg.lua`: sync of posts and interests, the owner's notice, withdraw, interest rules, owner-only close and a forged close, expiry and pruning with a late expired copy, catch-up after login, forged owner, a sender outside the roster, a forged interest, newer record version, cooldowns and the open-post cap (local and received), validation bounds, filters, invite (C_PartyInfo, global fallback, CanInvite false, a raising call, no API), whisper (ChatFrameUtil, ChatFrame_OpenChat fallback with escape codes removed, no API, nothing sent), a schema 2 file without LFG tables, reload of posts and the duration setting, `/tia lfg`, and the tab driven by clicks and dropdowns. The fake client mocks the party and chat functions with the signatures above; it proves the addon's logic, not what Forever does.

@@ -619,6 +619,36 @@ function Client:_buildEnvironment(options)
 		end,
 	}
 
+	-- Party invites and the chat box (LFG tab). client.invites lists the names handed to
+	-- C_PartyInfo.InviteUnit; client.whispers lists chat boxes opened with a prepared whisper
+	-- (nothing is sent: the player would press Enter). options.partyApi: "c" (default, the
+	-- Forever C_PartyInfo), "global" (only an InviteUnit global) or "none"; options.chatApi:
+	-- "util" (default, ChatFrameUtil), "openchat" (only ChatFrame_OpenChat) or "none".
+	-- client.canInvite = false makes C_PartyInfo.CanInvite answer false; client.inviteFails raises.
+	client.invites, client.whispers = {}, {}
+	local function invite(name)
+		if client.inviteFails then error("fake client: invite refused", 0) end
+		client.invites[#client.invites + 1] = name
+	end
+	local partyApi = options.partyApi or "c"
+	if partyApi == "c" then
+		env.C_PartyInfo = { InviteUnit = invite, CanInvite = function() return client.canInvite ~= false end }
+	elseif partyApi == "global" then
+		env.InviteUnit = invite
+	end
+	local chatApi = options.chatApi or "util"
+	if chatApi == "util" then
+		env.ChatFrameUtil = {
+			SendTellWithMessage = function(name, text)
+				client.whispers[#client.whispers + 1] = { name = name, text = text }
+			end,
+		}
+	elseif chatApi == "openchat" then
+		env.ChatFrame_OpenChat = function(text)
+			client.whispers[#client.whispers + 1] = { raw = text }
+		end
+	end
+
 	env.TerceiraIdadeAtivaDB = options.savedVariables
 end
 

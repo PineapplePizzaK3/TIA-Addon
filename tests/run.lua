@@ -48,7 +48,7 @@ function T.noErrors(client)
 end
 
 local suites = {
-	"test_basics", "test_storage", "test_collections", "test_sync", "test_services", "test_recruitment", "test_ui", "test_layout", "test_targetalert", "test_minimap", "test_dropdown", "test_professions", "test_bounds",
+	"test_basics", "test_storage", "test_collections", "test_sync", "test_services", "test_recruitment", "test_ui", "test_layout", "test_targetalert", "test_minimap", "test_dropdown", "test_professions", "test_bounds", "test_lfg",
 }
 local filter = arg[1]
 local seed = tonumber(os.getenv("TIA_TEST_SEED") or "") or 1
